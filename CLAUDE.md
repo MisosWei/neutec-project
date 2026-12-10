@@ -15,6 +15,19 @@
 
 ---
 
+## 程式碼註解規範
+
+適用於所有程式碼與設定檔（Java、TypeScript、Vue、SQL、YAML、XML、JSON、env 等）。
+
+- **只描述作用與結果**：這段程式碼或設定「做什麼」、「產生什麼結果」
+- **不寫調整歷程**：不寫「改用…」、「原本…」、「X 版起…」等變更過程
+- **不寫與其他做法的比較**：不寫「而非…」、「取代…」、「官方建議…」
+- **不寫選擇理由與背景**：不寫「避免…」、「因為…」、「因此需…」；設計理由記錄於 README
+- **使用限制可以保留**，但只寫規則本身，例如「須與 check 的 excludes 一致」、「Lombok 須排在 MapStruct 之前」
+- 不為顯而易見的程式碼加註解；TODO 只列出待實作的項目
+
+---
+
 ## Commit Message 規範
 
 採用 [Conventional Commits](https://www.conventionalcommits.org/) 格式，**所有 commit 一律遵守**。
