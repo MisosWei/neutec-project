@@ -1,0 +1,39 @@
+# 共用設定（所有 Profile 皆會載入）
+#
+# 資料庫連線：dev / sit / prod 由環境變數注入
+#   SPRING_DATASOURCE_URL、SPRING_DATASOURCE_USERNAME、SPRING_DATASOURCE_PASSWORD
+
+spring:
+  application:
+    name: blog-admin
+
+  jpa:
+    hibernate:
+      # Hibernate 只檢查 Entity 與資料表是否一致，不修改結構
+      ddl-auto: validate
+    # 關閉 Open Session In View
+    open-in-view: false
+    properties:
+      hibernate:
+        # 以 UTC 寫入與讀取時間
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    # 只執行結構 migration
+    locations: classpath:db/migration
+
+# Swagger / OpenAPI 預設關閉
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+# 自訂設定
+app:
+  jwt:
+    # Access Token 有效時間（Duration 格式，如 30m、1h）
+    expiration: 30m
+    # JWT 簽章金鑰，由環境變數 JWT_SECRET 注入
+    secret: ${JWT_SECRET}

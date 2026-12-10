@@ -1,0 +1,14 @@
+# 正式環境
+# 資料庫連線與 JWT 金鑰由環境變數注入：SPRING_DATASOURCE_URL / USERNAME / PASSWORD、JWT_SECRET
+
+spring:
+  flyway:
+    # 只執行結構 migration
+    locations: classpath:db/migration
+
+# 關閉 Swagger / OpenAPI
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

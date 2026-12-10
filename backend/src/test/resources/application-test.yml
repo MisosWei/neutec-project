@@ -1,0 +1,18 @@
+# 自動化測試專用（以 @ActiveProfiles("test") 啟用）
+# 資料庫連線由 Testcontainers（@ServiceConnection）提供
+
+spring:
+  flyway:
+    # 只執行結構 migration
+    locations: classpath:db/migration
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+app:
+  jwt:
+    # 測試專用固定金鑰（至少 32 bytes）
+    secret: test-only-secret-do-not-use-elsewhere-0123456789

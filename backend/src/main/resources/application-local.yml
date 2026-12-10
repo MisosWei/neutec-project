@@ -1,0 +1,26 @@
+# 本機開發，連線 localhost:5432 的 PostgreSQL
+
+server:
+  port: 8081
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/blog_admin
+    username: blog_admin
+    # 可用環境變數 SPRING_DATASOURCE_PASSWORD 覆寫
+    password: ${SPRING_DATASOURCE_PASSWORD:blog_admin}
+
+  flyway:
+    # 結構 migration + 測試資料
+    locations: classpath:db/migration,classpath:db/seed
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+app:
+  jwt:
+    # 本機專用預設金鑰（至少 32 bytes），可用 JWT_SECRET 覆寫
+    secret: ${JWT_SECRET:local-dev-only-secret-change-me-0123456789abcdef}

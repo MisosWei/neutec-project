@@ -1,0 +1,13 @@
+# 系統整合測試環境
+# 資料庫連線與 JWT 金鑰由環境變數注入：SPRING_DATASOURCE_URL / USERNAME / PASSWORD、JWT_SECRET
+
+spring:
+  flyway:
+    # 結構 migration + 測試資料
+    locations: classpath:db/migration,classpath:db/seed
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
