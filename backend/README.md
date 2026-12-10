@@ -12,19 +12,33 @@ Blog Admin System 的後端服務，提供登入驗證與文章管理的 RESTful
 
 | 項目 | 技術 |
 |---|---|
-| 語言 | Java 21 |
-| 框架 | Spring Boot 3.5 |
-| 建置工具 | Maven |
-| 資料存取 | Spring Data JPA（Hibernate） |
-| 資料庫 | PostgreSQL |
-| Schema Migration | Flyway |
-| 安全 | Spring Security + JWT |
-| API 文件 | springdoc-openapi（Swagger UI） |
-| 物件轉換 | MapStruct |
-| 樣板程式碼 | Lombok |
-| 測試 | JUnit 5、Mockito、AssertJ、Testcontainers、JaCoCo |
+| 項目 | 技術 | 版本 |
+|---|---|---|
+| 語言 | Java | 21 |
+| 框架 | Spring Boot | 4.1.3 |
+| 建置工具 | Maven（Maven Wrapper） | 3.9.16 |
+| 資料存取 | Spring Data JPA（Hibernate） | Hibernate 7.4 |
+| 資料庫 | PostgreSQL | — |
+| Schema Migration | Flyway | 12.4 |
+| 安全 | Spring Security + JWT | Spring Security 7.1 |
+| JSON | Jackson | 3.1 |
+| API 文件 | springdoc-openapi（Swagger UI） | 3.2.0 |
+| 物件轉換 | MapStruct | 1.6.3 |
+| 樣板程式碼 | Lombok | 1.18.48 |
+| 測試 | JUnit 5、Mockito、AssertJ、Testcontainers、JaCoCo | Testcontainers 2.0、JaCoCo 0.8.16 |
 
-> 詳細版本將於建置完成後補上。
+> 除 springdoc、MapStruct、JaCoCo 外，版本皆由 Spring Boot 管理。
+
+### Spring Boot 4 注意事項
+
+Spring Boot 4 將自動設定拆分為多個模組，與 3.x 的常見寫法有以下差異：
+
+- Web 使用 `spring-boot-starter-webmvc`（取代 `spring-boot-starter-web`）
+- Flyway 需使用 `spring-boot-starter-flyway`，只加入 `flyway-core` 啟動時**不會**執行 migration
+- `@WebMvcTest`、`@DataJpaTest` 等切片測試移至獨立的 `-test` starter（如 `spring-boot-starter-webmvc-test`、`spring-boot-starter-data-jpa-test`），套件路徑也隨之改變
+- `@EntityScan` 移至 `org.springframework.boot.persistence.autoconfigure`
+- 測試中模擬 Bean 使用 `@MockitoBean`（`@MockBean` 已移除）
+- JSON 預設使用 Jackson 3（套件名稱為 `tools.jackson`）
 
 ---
 
@@ -48,6 +62,8 @@ backend/
 │       ├── java/com/neutec/blog/admin/      測試，套件結構對應 main
 │       └── resources/
 │           └── application-test.yml
+├── .mvn/wrapper/                            Maven Wrapper 設定
+├── mvnw / mvnw.cmd                          Maven Wrapper（macOS、Linux / Windows），不需另外安裝 Maven
 ├── pom.xml
 └── Dockerfile
 ```
@@ -122,7 +138,7 @@ public class BlogAdminApplication { ... }
 ## 程式設計規範
 
 - **Service 介面與實作分離**：每個 Service 定義 interface，實作類別以 `Impl` 結尾（如 `ArticleService` / `ArticleServiceImpl`）
-- **物件轉換使用 MapStruct**：編譯時期產生轉換程式碼，避免手寫轉換的重複與遺漏
+- **物件轉換使用 MapStruct**：編譯時期產生轉換程式碼，避免手寫轉換的重複與遺漏；於 `pom.xml` 統一設定 `-Amapstruct.defaultComponentModel=spring`，產生的 Mapper 皆為 Spring Bean，各 Mapper 不需重複指定 `componentModel`
 - **Lombok 使用原則**
   - Entity 只使用 `@Getter`、`@Setter`、`@NoArgsConstructor` 等，**不使用 `@Data`**，避免 `equals` / `hashCode` / `toString` 與 JPA 延遲載入、雙向關聯產生問題
   - DTO 使用 Java `record`，不需要 Lombok
@@ -167,7 +183,8 @@ public class BlogAdminApplication { ... }
 
 - 使用 **JaCoCo** 產生 HTML 覆蓋率報表
 - 門檻：整體 **Line Coverage ≥ 80%**，未達標則建置失敗
-- 排除 `config`、`dto`、`entity` 等不含邏輯的類別
+- 排除 `config`、`dto`、`entity` 等不含邏輯的類別、MapStruct 自動產生的 `*MapperImpl`，以及啟動類別
+- 測試 Profile（`test`）只執行 `db/migration`，**不載入 seed**；每個測試自行準備所需資料，結果不受 seed 內容影響
 
 ### 使用 Podman 執行 Testcontainers
 
@@ -206,7 +223,7 @@ ER 關係與上層設計重點請見[根目錄 README](../README.md#資料庫設
 CREATE TABLE users (
     id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     email            VARCHAR(255) NOT NULL,
-    password_hash    VARCHAR(100) NOT NULL,          -- BCrypt 雜湊固定 60 字元，保留空間
+    password_hash    VARCHAR(100) NOT NULL,          -- BCrypt 雜湊
     display_name     VARCHAR(50)  NOT NULL,          -- 文章列表顯示的作者名稱
     is_deleted       BOOLEAN      NOT NULL DEFAULT false,
     delete_user      BIGINT,
@@ -225,6 +242,7 @@ CREATE TABLE users (
 CREATE UNIQUE INDEX uk_users_email_active ON users (lower(email)) WHERE is_deleted = false;
 ```
 
+- `password_hash` 長度 100：BCrypt 雜湊固定 60 字元，保留未來更換演算法的空間
 - `is_deleted` 作為判斷依據；`delete_user`、`delete_datetime` 記錄刪除者與刪除時間
 - `ck_users_soft_delete` 確保三個欄位狀態一致，不會出現「已刪除但沒有刪除時間」等矛盾資料
 
@@ -246,9 +264,10 @@ CREATE TABLE articles (
 );
 
 CREATE INDEX idx_articles_author_id       ON articles (author_id);
-CREATE INDEX idx_articles_create_datetime ON articles (create_datetime DESC);  -- 列表預設依建立時間排序
+CREATE INDEX idx_articles_create_datetime ON articles (create_datetime DESC);
 ```
 
+- `idx_articles_create_datetime`：文章列表固定依建立時間由新到舊排序
 - `author_id` 是業務上的作者；`create_user` 是稽核紀錄，兩者意義不同，皆保留
 - 使用者採軟刪除，資料列仍存在，`author_id` 外鍵不受影響
 
@@ -301,4 +320,4 @@ src/main/resources/db/
 - Seed 版本號從 `1001` 開始，與結構變更的版本號分開，避免衝突
 - 已執行過的 migration **不可修改**（Flyway 會比對 checksum），結構變更一律新增檔案
 - Hibernate 設定 `ddl-auto=validate`，資料表只由 Flyway 管理
-- Flyway 10 以上需額外加入 `flyway-database-postgresql` 依賴
+- 依賴需同時加入 `spring-boot-starter-flyway`（Spring Boot 4 的 Flyway 自動設定）與 `flyway-database-postgresql`（Flyway 10 以上的 PostgreSQL 支援）

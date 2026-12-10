@@ -4,28 +4,30 @@ Blog Admin System 的前端應用，提供登入與文章管理介面。
 
 > 系統整體架構與上層設計理念請見[根目錄 README](../README.md)。
 >
-> **開發時必須遵循 [API.md](../API.md)**：型別、Zod 驗證規則、錯誤處理皆以該文件為準；API 有變更時先更新 API.md 再修改程式碼。
+> **開發時必須遵循 [API.md](../API.md)**：型別、yup 驗證規則、錯誤處理皆以該文件為準；API 有變更時先更新 API.md 再修改程式碼。
 
 ---
 
 ## 技術選型
 
-| 項目 | 技術 |
-|---|---|
-| 框架 | Vue 3 + TypeScript |
-| 建置工具 | Vite |
-| 路由 | Vue Router 4 |
-| 狀態管理 | Pinia |
-| HTTP | Axios |
-| UI 元件庫 | Element Plus（依需求自動載入元件） |
-| 樣式 | Element Plus 內建樣式與 CSS 變數 + Vue Scoped CSS |
-| 表單驗證 | VeeValidate + Zod |
-| 時間處理 | dayjs |
-| API 型別產生 | openapi-typescript |
-| 程式碼品質 | ESLint（flat config）+ Prettier |
-| 測試 | Vitest、Vue Test Utils、MSW、@vitest/coverage-v8 |
+| 項目 | 技術 | 版本 |
+|---|---|---|
+| 框架 | Vue 3 + TypeScript | Vue 3.5、TypeScript 5.9 |
+| 建置工具 | Vite | 8.4 |
+| 路由 | Vue Router | 4.6 |
+| 狀態管理 | Pinia | 4.1 |
+| HTTP | Axios | 1.22 |
+| UI 元件庫 | Element Plus（依需求自動載入元件） | 2.14 |
+| 樣式 | Element Plus 內建樣式與 CSS 變數 + Vue Scoped CSS | — |
+| 表單驗證 | VeeValidate + yup（`@vee-validate/yup`） | VeeValidate 4.15、yup 1.7 |
+| 時間處理 | dayjs | 1.11 |
+| API 型別產生 | openapi-typescript | 7.13 |
+| 程式碼品質 | ESLint（flat config）+ Prettier | ESLint 10、Prettier 3.10 |
+| 測試 | Vitest、Vue Test Utils、MSW、@vitest/coverage-v8 | Vitest 5.1 |
 
-> 詳細版本將於建置完成後補上。
+> Node.js 需求：`^22.12.0 || ^24.0.0 || >=26.0.0`（見 `package.json` 的 `engines`）。完整版本以 `package-lock.json` 為準。
+>
+> TypeScript 維持 5.x：typescript-eslint 與 openapi-typescript 目前尚不支援 6 以上版本。
 
 ---
 
@@ -48,7 +50,7 @@ frontend/
 │   ├── assets/styles/            全域樣式
 │   ├── components/
 │   │   ├── common/               EmptyState、ErrorState 等共用元件
-│   │   └── article/              ArticleFormDialog.vue、article-form.schema.ts（Zod 驗證規則）、TagInput.vue
+│   │   └── article/              ArticleFormDialog.vue、article-form.schema.ts（yup 驗證規則）、TagInput.vue
 │   ├── composables/              可重用邏輯，如 useArticleList（列表、搜尋、分頁狀態）
 │   ├── consts/                   常數，如 localStorage 的 key
 │   ├── enums/                    列舉，如 ArticleStatus 與其中文名稱
@@ -66,7 +68,7 @@ frontend/
 │   ├── utils/                    logger.ts、datetime.ts、jwt.ts
 │   ├── views/
 │   │   ├── AdminLayout.vue       登入後的版面（頁首、登出），作為父路由元件
-│   │   ├── auth/                 LoginView.vue、login-form.schema.ts（Zod 驗證規則）
+│   │   ├── auth/                 LoginView.vue、login-form.schema.ts（yup 驗證規則）
 │   │   ├── article/              ArticleListView.vue
 │   │   └── error/                NotFoundView.vue
 │   ├── App.vue
@@ -75,7 +77,12 @@ frontend/
 ├── tests/                        測試，目錄結構對應 src/
 ├── index.html
 ├── vite.config.ts
-├── tsconfig.json
+├── tsconfig.json                 TypeScript 專案參照（app / node / vitest）
+├── tsconfig.app.json             src/ 的設定
+├── tsconfig.node.json            vite.config.ts 等 Node 端設定
+├── tsconfig.vitest.json          tests/ 的設定
+├── .prettierrc.json
+├── .prettierignore
 ├── eslint.config.mjs
 ├── nginx/
 │   └── default.conf.template     nginx 設定樣板，所有環境共用
@@ -118,9 +125,9 @@ frontend/
 | `/articles` | 文章列表（新增、編輯以 Dialog 開啟） | 是 | 延遲載入 |
 | `/:pathMatch(.*)*` | 找不到頁面 | — | 延遲載入 |
 
-- 登入後的頁面以 `AdminLayout` 作為父路由
+- 登入後的頁面以 `AdminLayout` 作為父路由，`meta.requiresAuth: true` 設定在**父路由**上，子路由自動繼承：之後新增的頁面即使忘了標註，也預設需要登入（安全預設）
 - **路由守衛**（`main-routes.ts`）
-  - 檢查 `meta.requiresAuth`，未登入導向登入頁，並以 `redirect` 參數記住原本要前往的頁面，登入後直接帶回
+  - 以 `to.matched.some(r => r.meta.requiresAuth)` 判斷（涵蓋父路由繼承），未登入導向登入頁，並以 `redirect` 參數記住原本要前往的頁面，登入後直接帶回
   - 已登入者進入 `/login` 時導向文章列表
   - **換頁時主動檢查 JWT 是否過期**（解析 Token 的 `exp`），過期即清除登入狀態並導向登入頁，不必等到 API 回傳 401
 - 換頁時顯示全域 loading，完成後關閉
@@ -222,7 +229,7 @@ npm run gen:api
 
 | 題目要求（Angular） | Vue 的對應做法 |
 |---|---|
-| Reactive Form | VeeValidate + Zod：以 schema 定義表單結構與驗證規則，並推導 TypeScript 型別 |
+| Reactive Form | VeeValidate + yup：以 schema 定義表單結構與驗證規則，並以 `yup.InferType` 推導 TypeScript 型別 |
 | `ChangeDetectionStrategy.OnPush` | Vue 的響應式系統只更新有變動的部分；搭配 `computed`、`shallowRef` 減少不必要的重新渲染 |
 | Lazy Loading 與功能模組分離 | Vue Router 的 `() => import()`、`defineAsyncComponent`，以及依功能劃分的目錄 |
 
@@ -235,7 +242,7 @@ npm run gen:api
 - `@` 路徑別名指向 `src/`
 - 開發伺服器使用 **9080** 埠，並啟用 `strictPort`（埠被占用時直接結束，不會自動換埠）
 - Proxy：`/api` 轉發至後端 `http://localhost:8081`
-- 打包時將第三方套件拆分為獨立檔案（`vendor`、`vendor-element-plus`），提升瀏覽器快取效率
+- 打包時將第三方套件拆分為獨立檔案（`vendor`、`vendor-element-plus`），提升瀏覽器快取效率；Vite 8 改用 Rolldown 打包，以 `build.rolldownOptions.output.codeSplitting.groups` 設定（取代已標示淘汰的 `manualChunks`）
 - 正式環境（`prod`）不產生 sourcemap
 
 ### 樣式
@@ -246,8 +253,8 @@ npm run gen:api
 ### 程式碼品質
 
 - **ESLint flat config**：整合 Vue、TypeScript、Prettier 規則
-  - `local` 模式違規只警告，其他模式直接報錯
-  - 啟用 `no-console`，統一使用 `utils/logger.ts`
+  - **所有環境使用同一套標準**，違規一律視為錯誤，避免本機與正式檢查結果不一致
+  - 啟用 `no-console`（錯誤等級），統一使用 `utils/logger.ts`
   - 自動產生的檔案（`src/api/schema.d.ts`、`auto-imports.d.ts`、`components.d.ts`）不做檢查；手寫的 `src/api/types/` 仍需檢查
 - **tsconfig**：啟用 `strict` 模式，各設定附註解說明
 
@@ -261,7 +268,7 @@ npm run gen:api
 
 | 測試類型 | 工具 | 測試重點 |
 |---|---|---|
-| 單元測試 | Vitest | Zod 驗證規則、工具函式、Pinia store |
+| 單元測試 | Vitest | yup 驗證規則、工具函式、Pinia store |
 | 元件測試 | Vitest + Vue Test Utils | 登入表單、文章表單 Dialog（驗證訊息、送出行為）、列表三種狀態 |
 | API 模擬 | MSW（Mock Service Worker） | 在 HTTP 層模擬後端回應，元件程式碼不需為測試修改 |
 
@@ -299,4 +306,38 @@ npm run gen:api
 
 ## 可用指令
 
-> 待補（建置完成後依實際 `package.json` 撰寫）
+所有指令皆可在 macOS、Linux、Windows 執行。
+
+### 開發
+
+| 指令 | 說明 |
+|---|---|
+| `npm run dev` | 以 `dev-local` 模式啟動開發伺服器（`http://localhost:9080`，`/api` 轉發至 `http://localhost:8081`） |
+| `npm run gen:api` | 由後端 OpenAPI 產生型別至 `src/api/schema.d.ts`（需先啟動後端） |
+
+### 打包與預覽
+
+| 指令 | 說明 |
+|---|---|
+| `npm run build:dev` | 型別檢查後以 `dev` 模式打包 |
+| `npm run build:sit` | 型別檢查後以 `sit` 模式打包 |
+| `npm run build:prod` | 型別檢查後以 `prod` 模式打包（不產生 sourcemap） |
+| `npm run preview` | 預覽已打包的 `dist/` |
+
+### 程式碼品質
+
+| 指令 | 說明 |
+|---|---|
+| `npm run type-check` | 以 `vue-tsc` 進行型別檢查 |
+| `npm run lint` | ESLint 檢查 |
+| `npm run lint:fix` | ESLint 檢查並自動修正 |
+| `npm run format` | Prettier 格式化 |
+| `npm run format:check` | 檢查格式是否符合 Prettier 規則 |
+
+### 測試
+
+| 指令 | 說明 |
+|---|---|
+| `npm test` | 執行所有測試 |
+| `npm run test:watch` | 監看模式執行測試 |
+| `npm run test:coverage` | 執行測試並產生覆蓋率報表（`coverage/`） |

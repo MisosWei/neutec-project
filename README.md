@@ -9,7 +9,7 @@
 | 面向 | 技術 |
 |---|---|
 | 前端 | Vue 3 |
-| 後端 | Java 21、Spring Boot 3.5 |
+| 後端 | Java 21、Spring Boot 4.1 |
 | 資料庫 | PostgreSQL |
 | Schema Migration | Flyway |
 | 容器 | Podman（相容 Docker），使用 Compose 一次啟動 |
@@ -154,7 +154,7 @@ Token 過期或無效 → 後端回 401 → 前端清除登入狀態，導回登
 
 ## 後端架構
 
-Spring Boot 3.5 + Maven，採用 Controller / Service / Repository 分層架構。
+Spring Boot 4.1 + Maven，採用 Controller / Service / Repository 分層架構。
 
 專案結構、程式設計規範、錯誤處理與測試策略詳見 [backend/README.md](backend/README.md)。
 
@@ -219,6 +219,7 @@ Vue 3 + TypeScript + Vite，搭配 Element Plus，採用先依技術分層、層
   - 全文檢索搭配中文斷詞（如 zhparser）或 Elasticsearch
   
   目前資料量小，PostgreSQL 也會選擇直接掃描全表，因此暫不建立。
+- **前端開發套件的 moderate 安全性警告**：`npm audit` 有 5 項 moderate 等級的警告，皆來自僅於開發與測試使用的套件（`@vue/test-utils` 的相依套件），不會打包進正式程式碼；唯一的修正方式是降版 `@vue/test-utils`，因此暫不處理。正式相依套件（`npm audit --omit=dev`）為 0 項。
 - **登出無法讓 Token 提前失效**：JWT 不保存在伺服器端，登出只是前端清除 Token；Token 在過期前若外洩仍可使用。以 30 分鐘的短效期降低風險，若需立即撤銷可加入 Token 黑名單（如 Redis）。
 
 ### 未來可擴充
