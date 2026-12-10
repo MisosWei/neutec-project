@@ -66,6 +66,6 @@ Thumbs.db
 Desktop.ini
 
 # ==================================================
-# Claude Code 個人設定
+# Claude Code（個人設定、worktree 等）
 # ==================================================
-.claude/settings.local.json
+.claude/*
