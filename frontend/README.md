@@ -248,7 +248,7 @@ npm run gen:api
 - **ESLint flat config**：整合 Vue、TypeScript、Prettier 規則
   - `local` 模式違規只警告，其他模式直接報錯
   - 啟用 `no-console`，統一使用 `utils/logger.ts`
-  - 自動產生的 `src/api/` 不做檢查
+  - 自動產生的檔案（`src/api/schema.d.ts`、`auto-imports.d.ts`、`components.d.ts`）不做檢查；手寫的 `src/api/types/` 仍需檢查
 - **tsconfig**：啟用 `strict` 模式，各設定附註解說明
 
 ### Logger
