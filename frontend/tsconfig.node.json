@@ -1,0 +1,33 @@
+// 在 Node 上執行的設定檔（vite.config.ts）的 TypeScript 設定
+{
+  "compilerOptions": {
+    // 增量檢查的快取檔位置
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+
+    // 編譯目標與內建 API：ES2023，不含 DOM
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    // 只做型別檢查，不輸出 JS
+    "noEmit": true,
+
+    // 使用 ES Module，並依打包工具的規則解析模組
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    // 每個檔案都必須能單獨轉譯；import type 必須明確標示
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    // 全域型別：Node.js API（node:url 等）
+    "types": ["node"],
+
+    // 啟用所有嚴格檢查
+    "strict": true,
+    // 未使用的區域變數、參數視為錯誤
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    // switch 的 case 不可貫穿到下一個 case
+    "noFallthroughCasesInSwitch": true,
+    // 不檢查 node_modules 內 .d.ts 的型別錯誤
+    "skipLibCheck": true
+  },
+  "include": ["vite.config.ts"]
+}

@@ -1,0 +1,14 @@
+# 建置與測試輸出
+dist/
+coverage/
+
+# 自動產生的檔案
+src/api/schema.d.ts
+src/auto-imports.d.ts
+src/components.d.ts
+
+# npm lock 檔
+package-lock.json
+
+# Markdown 文件
+*.md

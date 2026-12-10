@@ -1,0 +1,12 @@
+// 測試程式碼（tests/）的 TypeScript 設定：沿用 tsconfig.app.json，加上 Node 型別
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    // 增量檢查的快取檔位置
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.vitest.tsbuildinfo",
+    // 全域型別：Node.js API 與 Vite 提供的型別
+    "types": ["node", "vite/client"]
+  },
+  // tests/ 與 src/ 下的程式碼
+  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue", "tests/**/*.ts"]
+}

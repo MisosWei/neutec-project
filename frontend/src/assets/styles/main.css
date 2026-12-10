@@ -1,0 +1,14 @@
+/* 全域基本樣式 */
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--el-font-family);
+  color: var(--el-text-color-primary);
+  background-color: var(--el-bg-color-page);
+}

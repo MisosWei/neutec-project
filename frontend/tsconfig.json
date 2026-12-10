@@ -1,0 +1,12 @@
+// 根設定：串接以下子專案（Project References），本身不檢查任何檔案
+// - tsconfig.app.json    瀏覽器端程式碼（src/）
+// - tsconfig.node.json   在 Node 上執行的設定檔（vite.config.ts）
+// - tsconfig.vitest.json 測試程式碼（tests/）
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" },
+    { "path": "./tsconfig.vitest.json" }
+  ]
+}
