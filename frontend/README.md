@@ -1,0 +1,302 @@
+# Blog Admin System — Frontend
+
+Blog Admin System 的前端應用，提供登入與文章管理介面。
+
+> 系統整體架構與上層設計理念請見[根目錄 README](../README.md)。
+>
+> **開發時必須遵循 [API.md](../API.md)**：型別、Zod 驗證規則、錯誤處理皆以該文件為準；API 有變更時先更新 API.md 再修改程式碼。
+
+---
+
+## 技術選型
+
+| 項目 | 技術 |
+|---|---|
+| 框架 | Vue 3 + TypeScript |
+| 建置工具 | Vite |
+| 路由 | Vue Router 4 |
+| 狀態管理 | Pinia |
+| HTTP | Axios |
+| UI 元件庫 | Element Plus（依需求自動載入元件） |
+| 樣式 | Element Plus 內建樣式與 CSS 變數 + Vue Scoped CSS |
+| 表單驗證 | VeeValidate + Zod |
+| 時間處理 | dayjs |
+| API 型別產生 | openapi-typescript |
+| 程式碼品質 | ESLint（flat config）+ Prettier |
+| 測試 | Vitest、Vue Test Utils、MSW、@vitest/coverage-v8 |
+
+> 詳細版本將於建置完成後補上。
+
+---
+
+## 目錄結構
+
+採用**先依技術分層、層內再依功能分**的結構，與後端一致。
+
+```
+frontend/
+├── env/                          各環境的環境變數（Vite envDir）
+│   ├── .env                      所有環境共用
+│   ├── .env.dev-local
+│   ├── .env.dev
+│   ├── .env.sit
+│   └── .env.prod
+├── src/
+│   ├── api/
+│   │   ├── schema.d.ts           由後端 OpenAPI 自動產生的型別（不可手動修改）
+│   │   └── types/                對應自動產生型別的別名（唯一引用 schema.d.ts 的地方）
+│   ├── assets/styles/            全域樣式
+│   ├── components/
+│   │   ├── common/               EmptyState、ErrorState 等共用元件
+│   │   └── article/              ArticleFormDialog.vue、article-form.schema.ts（Zod 驗證規則）、TagInput.vue
+│   ├── composables/              可重用邏輯，如 useArticleList（列表、搜尋、分頁狀態）
+│   ├── consts/                   常數，如 localStorage 的 key
+│   ├── enums/                    列舉，如 ArticleStatus 與其中文名稱
+│   ├── router/
+│   │   ├── static-routes.ts      路由定義
+│   │   └── main-routes.ts        建立 router 與路由守衛
+│   ├── services/
+│   │   ├── http/
+│   │   │   ├── http-service.ts   建立 Axios 實例
+│   │   │   └── interceptors/     request-auth-interceptor.ts、response-error-interceptor.ts
+│   │   ├── auth-service.ts
+│   │   ├── article-service.ts
+│   │   └── tag-service.ts
+│   ├── stores/                   auth.ts（Token 與登入使用者）、loading.ts（全域 loading）
+│   ├── utils/                    logger.ts、datetime.ts、jwt.ts
+│   ├── views/
+│   │   ├── AdminLayout.vue       登入後的版面（頁首、登出），作為父路由元件
+│   │   ├── auth/                 LoginView.vue、login-form.schema.ts（Zod 驗證規則）
+│   │   ├── article/              ArticleListView.vue
+│   │   └── error/                NotFoundView.vue
+│   ├── App.vue
+│   ├── main.ts                   進入點：建立 App、註冊 Pinia / Router
+│   └── env.d.ts                  環境變數型別宣告
+├── tests/                        測試，目錄結構對應 src/
+├── index.html
+├── vite.config.ts
+├── tsconfig.json
+├── eslint.config.mjs
+├── nginx/
+│   └── default.conf.template     nginx 設定樣板，所有環境共用
+└── Dockerfile
+```
+
+---
+
+## 環境設定（Vite env）
+
+使用 Vite 內建的環境變數機制，依 `--mode` 載入對應的 `.env.[mode]` 檔案。環境變數檔統一放在 `env/` 資料夾，於 `vite.config.ts` 設定 `envDir: 'env'`。
+
+| 檔案 | Mode | 用途 | 對應後端 Profile |
+|---|---|---|---|
+| `env/.env` | — | 所有環境共用的預設值 | — |
+| `env/.env.dev-local` | `dev-local` | 本機開發伺服器 | `local` |
+| `env/.env.dev` | `dev` | 開發環境（Compose 完整模式預設） | `dev` |
+| `env/.env.sit` | `sit` | 系統整合測試環境 | `sit` |
+| `env/.env.prod` | `prod` | 正式環境 | `prod` |
+
+- **本機模式命名為 `dev-local` 而非 `local`**：Vite 會在所有模式下載入 `.env.local`（本機覆寫用，且通常不進版控），若 mode 命名為 `local`，其設定檔會與這個特殊檔案同名而互相干擾
+- 只有 `VITE_` 開頭的變數會被打包進前端程式碼，且**任何人都看得到**，因此不可放入任何機密資訊
+- 以 `env.d.ts` 宣告 `ImportMetaEnv` 型別，讀取環境變數時有型別檢查
+- 環境變數在**打包時寫入**程式碼，每個環境需分別打包；容器建置時以 build arg 指定 mode
+
+變數項目（初版）：
+
+| 變數 | 說明 |
+|---|---|
+| `VITE_API_BASE_URL` | API 路徑前綴，預設 `/api/v1` |
+| `VITE_LOG_LEVEL` | logger 輸出層級（`DEBUG` / `INFO` / `WARN` / `ERROR`） |
+
+---
+
+## 路由
+
+| 路徑 | 頁面 | 需要登入 | 載入方式 |
+|---|---|---|---|
+| `/login` | 登入 | 否 | 立即載入 |
+| `/articles` | 文章列表（新增、編輯以 Dialog 開啟） | 是 | 延遲載入 |
+| `/:pathMatch(.*)*` | 找不到頁面 | — | 延遲載入 |
+
+- 登入後的頁面以 `AdminLayout` 作為父路由
+- **路由守衛**（`main-routes.ts`）
+  - 檢查 `meta.requiresAuth`，未登入導向登入頁，並以 `redirect` 參數記住原本要前往的頁面，登入後直接帶回
+  - 已登入者進入 `/login` 時導向文章列表
+  - **換頁時主動檢查 JWT 是否過期**（解析 Token 的 `exp`），過期即清除登入狀態並導向登入頁，不必等到 API 回傳 401
+- 換頁時顯示全域 loading，完成後關閉
+
+### 延遲載入策略
+
+依實際效益決定，而非每個頁面都延遲載入：
+
+| 對象 | 方式 | 理由 |
+|---|---|---|
+| 登入頁、AdminLayout | 立即載入 | 使用者第一眼就會看到，延遲載入反而多一次下載 |
+| 文章列表頁、404 頁 | 延遲載入（`() => import()`） | 登入後或少數情況才需要 |
+| 文章表單 Dialog | 延遲載入（`defineAsyncComponent`） | 按下按鈕才需要，表單驗證套件一併延後載入 |
+| Element Plus | 依需求自動載入（`unplugin-vue-components` + `ElementPlusResolver`） | 套件才是主要體積來源，效果最大 |
+
+> 目前規模下延遲載入的效益有限，但這是功能變多時的標準做法，且成本幾乎為零。
+
+---
+
+## 頁面設計
+
+### 登入頁
+
+- Email 格式與必填驗證、密碼必填驗證
+- 送出時按鈕顯示 loading，避免重複送出
+- 登入失敗顯示「帳號或密碼錯誤」
+
+### 文章列表頁
+
+- 顯示標題、作者、建立時間、發佈狀態
+- 以 `author.id` 與目前登入者比對，**非作者本人的文章隱藏編輯、刪除按鈕**（後端仍會再次檢查權限）
+- 搜尋關鍵字與頁碼**同步至網址**（如 `/articles?keyword=vue&page=2`），重新整理或返回上一頁時狀態不會消失
+- 刪除前顯示確認對話框
+- 統一處理 loading、錯誤（附重試按鈕）、空資料三種狀態
+
+### 新增 / 編輯文章 Dialog
+
+- 新增與編輯共用 `ArticleFormDialog`，以 `mode: 'create' | 'edit'` 區分
+- 欄位與驗證規則依 [API.md — 欄位驗證規則](../API.md#欄位驗證規則)：標題、內容、標籤（自由輸入，並提示既有標籤）、發佈狀態（草稿 / 已發佈）
+- **編輯時重新查詢文章**：列表不含內容與 `version`，開啟 Dialog 時呼叫 `GET /articles/{id}` 取得完整資料後帶入表單，查詢期間顯示 loading
+- 送出時一併帶上 `version`；收到 409 時提示「文章已被其他人修改」，讓使用者選擇重新載入
+- 後端回傳的欄位錯誤顯示於對應欄位
+- 表單有修改時，關閉 Dialog 前詢問「確定放棄修改嗎？」
+- 儲存成功後關閉 Dialog、重新查詢目前頁面並顯示成功提示
+
+### 時間顯示
+
+- API 回傳 UTC 時間（ISO-8601），一律以 dayjs 轉為使用者當地時間顯示
+
+---
+
+## API 串接
+
+### 分層與解耦
+
+```
+後端 DTO / 網址路徑
+     ↓ （npm run gen:api 自動產生）
+api/schema.d.ts          ← 只有型別，只依賴 HTTP 介面（路徑 + 方法 + 資料格式）
+     ↓
+api/types/*.ts           ← 唯一對應後端 DTO 名稱的地方
+     ↓
+services/*.ts            ← 以 Axios 呼叫 API，函式依功能命名
+     ↓
+components / views       ← 不知道後端的任何命名
+```
+
+- 使用 **openapi-typescript 只產生型別**，不產生 API 呼叫類別與方法，因此**不依賴後端的 Controller 名稱、`@Tag` 與 Java 方法名稱**
+- 後端修改 DTO 名稱時，前端只需修改 `api/types/` 中的對應
+- 元件只呼叫 `services/` 中依功能命名的函式（如 `searchArticles()`、`updateArticle()`），API 的變動只影響服務層
+- 產生的 `schema.d.ts` **提交至版控**：不必啟動後端即可打包；後端修改 API 時，可從 diff 看出對前端的影響
+
+產生指令（需先啟動後端並開啟 Swagger）：
+
+```sh
+npm run gen:api
+```
+
+### HTTP 統一處理
+
+- `http-service.ts` 建立 Axios 實例，攔截器拆分為獨立檔案
+- **request-auth-interceptor**：自動在 header 加上 `Authorization: Bearer <token>`
+- **response-error-interceptor**：依 ProblemDetail 的 `code` 統一處理，對應方式以 [API.md — 錯誤代碼](../API.md#錯誤代碼) 為準
+  - `TOKEN_EXPIRED` → 清除登入狀態，導回登入頁並提示「登入已逾時，請重新登入」
+  - `UNAUTHENTICATED` → 清除登入狀態，導回登入頁
+  - `VALIDATION_FAILED` → 交由表單將 `errors` 顯示於對應欄位
+  - `ARTICLE_FORBIDDEN`、`ARTICLE_NOT_FOUND`、`ARTICLE_VERSION_CONFLICT` → 顯示對應提示
+  - `INTERNAL_ERROR` 與其他 → 顯示通用錯誤提示，500 時一併顯示 `traceId`
+
+### 登入狀態
+
+- 以 Pinia 管理 Token 與登入使用者，並同步存入 localStorage，重新整理後仍保持登入
+
+---
+
+## 與 Angular 的對照
+
+題目部分要求以 Angular 用語描述，本專案以 Vue 3 實作，對應方式如下：
+
+| 題目要求（Angular） | Vue 的對應做法 |
+|---|---|
+| Reactive Form | VeeValidate + Zod：以 schema 定義表單結構與驗證規則，並推導 TypeScript 型別 |
+| `ChangeDetectionStrategy.OnPush` | Vue 的響應式系統只更新有變動的部分；搭配 `computed`、`shallowRef` 減少不必要的重新渲染 |
+| Lazy Loading 與功能模組分離 | Vue Router 的 `() => import()`、`defineAsyncComponent`，以及依功能劃分的目錄 |
+
+---
+
+## 開發設定
+
+### Vite
+
+- `@` 路徑別名指向 `src/`
+- 開發伺服器使用 **9080** 埠，並啟用 `strictPort`（埠被占用時直接結束，不會自動換埠）
+- Proxy：`/api` 轉發至後端 `http://localhost:8081`
+- 打包時將第三方套件拆分為獨立檔案（`vendor`、`vendor-element-plus`），提升瀏覽器快取效率
+- 正式環境（`prod`）不產生 sourcemap
+
+### 樣式
+
+- 元件外觀使用 Element Plus 內建樣式；版面排列使用 Element Plus 的版面元件（如 `el-row` / `el-col`、`el-space`）
+- 頁面自訂樣式寫在元件內的 Scoped CSS，顏色、間距等盡量引用 Element Plus 的 CSS 變數，保持風格一致
+
+### 程式碼品質
+
+- **ESLint flat config**：整合 Vue、TypeScript、Prettier 規則
+  - `local` 模式違規只警告，其他模式直接報錯
+  - 啟用 `no-console`，統一使用 `utils/logger.ts`
+  - 自動產生的 `src/api/` 不做檢查
+- **tsconfig**：啟用 `strict` 模式，各設定附註解說明
+
+### Logger
+
+- `utils/logger.ts` 依環境變數 `VITE_LOG_LEVEL` 決定輸出層級，正式環境只輸出 `WARN` 以上
+
+---
+
+## 測試策略
+
+| 測試類型 | 工具 | 測試重點 |
+|---|---|---|
+| 單元測試 | Vitest | Zod 驗證規則、工具函式、Pinia store |
+| 元件測試 | Vitest + Vue Test Utils | 登入表單、文章表單 Dialog（驗證訊息、送出行為）、列表三種狀態 |
+| API 模擬 | MSW（Mock Service Worker） | 在 HTTP 層模擬後端回應，元件程式碼不需為測試修改 |
+
+### 覆蓋率
+
+- 使用 `@vitest/coverage-v8` 產生覆蓋率報表
+- **不設定門檻**：畫面元件難以達到高覆蓋率，以報表作為參考
+
+---
+
+## 容器
+
+- **多階段建置**：以 Node 打包，再交由 nginx 提供靜態檔
+- 以 build arg `BUILD_MODE` 指定打包的環境（預設 `dev`），對應 `env/.env.[mode]`
+- 使用 `nginxinc/nginx-unprivileged` 映像檔：預設以一般使用者執行並監聽 8080，符合 Podman rootless 的需求
+- nginx 負責
+  - 提供 SPA 靜態檔（找不到的路徑回傳 `index.html`，交由前端路由處理）
+  - 將 `/api` 轉發至 backend
+
+### nginx 設定樣板
+
+各環境的 nginx 設定只有「後端位址」可能不同，因此使用 nginx 映像檔內建的**樣板機制**，只維護一份設定：
+
+- 樣板 `nginx/default.conf.template` 複製至映像檔的 `/etc/nginx/templates/`
+- 容器啟動時自動以環境變數代入樣板，產生實際的設定檔
+  ```nginx
+  location /api/ {
+      proxy_pass ${BACKEND_URL};
+  }
+  ```
+- `BACKEND_URL` 由 Compose（或其他部署環境）設定，Compose 中為 `http://backend:8080`
+- **同一個映像檔可部署到不同環境**，後端位址改變時不需重新建置
+
+---
+
+## 可用指令
+
+> 待補（建置完成後依實際 `package.json` 撰寫）

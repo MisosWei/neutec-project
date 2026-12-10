@@ -1,0 +1,304 @@
+# Blog Admin System — Backend
+
+Blog Admin System 的後端服務，提供登入驗證與文章管理的 RESTful API。
+
+> 系統整體架構與上層設計理念請見[根目錄 README](../README.md)。
+>
+> **開發時必須遵循 [API.md](../API.md)**：DTO 欄位、驗證規則、錯誤代碼皆以該文件為準；API 有變更時先更新 API.md 再修改程式碼。
+
+---
+
+## 技術選型
+
+| 項目 | 技術 |
+|---|---|
+| 語言 | Java 21 |
+| 框架 | Spring Boot 3.5 |
+| 建置工具 | Maven |
+| 資料存取 | Spring Data JPA（Hibernate） |
+| 資料庫 | PostgreSQL |
+| Schema Migration | Flyway |
+| 安全 | Spring Security + JWT |
+| API 文件 | springdoc-openapi（Swagger UI） |
+| 物件轉換 | MapStruct |
+| 樣板程式碼 | Lombok |
+| 測試 | JUnit 5、Mockito、AssertJ、Testcontainers、JaCoCo |
+
+> 詳細版本將於建置完成後補上。
+
+---
+
+## 專案結構
+
+```
+backend/
+├── src/
+│   ├── main/
+│   │   ├── java/com/neutec/blog/admin/      Java 程式碼（套件結構見下方）
+│   │   └── resources/
+│   │       ├── application.yml              共用設定
+│   │       ├── application-local.yml        本機開發（server.port: 8081）
+│   │       ├── application-dev.yml
+│   │       ├── application-sit.yml
+│   │       ├── application-prod.yml
+│   │       └── db/
+│   │           ├── migration/               資料表結構（所有環境）
+│   │           └── seed/                    測試資料（local / dev / sit）
+│   └── test/
+│       ├── java/com/neutec/blog/admin/      測試，套件結構對應 main
+│       └── resources/
+│           └── application-test.yml
+├── pom.xml
+└── Dockerfile
+```
+
+### 套件結構
+
+採用**先依技術分層、層內再依功能分**的結構。
+
+```
+com.neutec.blog.admin
+├── app/
+│   └── BlogAdminApplication.java   啟動類別
+├── controller/
+│   ├── auth/        AuthController
+│   ├── article/     ArticleController
+│   └── tag/         TagController（提供既有標籤清單，供前端輸入時選擇）
+├── service/
+│   ├── auth/        AuthService、AuthServiceImpl
+│   ├── article/     ArticleService、ArticleServiceImpl
+│   └── tag/         TagService、TagServiceImpl
+├── repository/
+│   ├── user/        UserRepository
+│   ├── article/     ArticleRepository
+│   └── tag/         TagRepository
+├── entity/
+│   ├── BaseEntity   （共用的 id 與稽核欄位）
+│   ├── user/        User
+│   ├── article/     Article、ArticleStatus（列舉）
+│   └── tag/         Tag
+├── dto/
+│   ├── common/      PageResponse
+│   ├── auth/        LoginRequest、LoginResponse
+│   ├── article/     ArticleCreateRequest、ArticleUpdateRequest、ArticleResponse、ArticleSearchRequest
+│   └── tag/         TagResponse
+├── mapper/
+│   └── article/     ArticleMapper（Entity ↔ DTO）
+├── exception/       GlobalExceptionHandler、BusinessException、ErrorCode
+├── security/        SecurityConfig、JwtTokenProvider、JwtAuthenticationFilter、
+│                    驗證失敗（401）與權限不足（403）處理器
+└── config/          OpenApiConfig、JpaAuditingConfig、AppProperties
+```
+
+- `exception`、`security`、`config` 為所有功能共用，不再依功能細分
+
+### 啟動類別放在 `app/` 的配套設定
+
+Spring Boot 預設只掃描**啟動類別所在的套件及其子套件**。啟動類別放在 `com.neutec.blog.admin.app` 後，`controller`、`service` 等是它的「兄弟」套件而非子套件，因此需明確指定掃描範圍：
+
+```java
+@SpringBootApplication(scanBasePackages = "com.neutec.blog.admin")    // Bean
+@EnableJpaRepositories(basePackages = "com.neutec.blog.admin.repository")
+@EntityScan(basePackages = "com.neutec.blog.admin.entity")
+@ConfigurationPropertiesScan(basePackages = "com.neutec.blog.admin.config")
+public class BlogAdminApplication { ... }
+```
+
+測試同樣受影響：`@WebMvcTest`、`@DataJpaTest` 等切片測試會從測試類別所在的套件**往上層**尋找啟動類別，找不到 `app` 底下的 `BlogAdminApplication`，因此切片測試需以 `@ContextConfiguration(classes = BlogAdminApplication.class)` 明確指定。
+
+---
+
+## 分層職責
+
+| 層 | 負責 | 不做 |
+|---|---|---|
+| Controller | 接收請求、`@Valid` 驗證、呼叫 Service、回傳 DTO | 不寫商業邏輯，不直接接觸 Entity |
+| Service | 商業邏輯、`@Transactional`、權限檢查（是否為作者本人） | 不處理 HTTP 相關細節 |
+| Repository | 資料存取 | 不寫商業判斷 |
+| Mapper | Entity 與 DTO 之間的轉換 | — |
+
+---
+
+## 程式設計規範
+
+- **Service 介面與實作分離**：每個 Service 定義 interface，實作類別以 `Impl` 結尾（如 `ArticleService` / `ArticleServiceImpl`）
+- **物件轉換使用 MapStruct**：編譯時期產生轉換程式碼，避免手寫轉換的重複與遺漏
+- **Lombok 使用原則**
+  - Entity 只使用 `@Getter`、`@Setter`、`@NoArgsConstructor` 等，**不使用 `@Data`**，避免 `equals` / `hashCode` / `toString` 與 JPA 延遲載入、雙向關聯產生問題
+  - DTO 使用 Java `record`，不需要 Lombok
+  - 依賴注入使用建構子注入（`@RequiredArgsConstructor`）
+- **查詢實作（Spring Data JPA）**
+  - 簡單、固定條件的查詢使用**方法名稱查詢**，如 `findById`、`findByEmail`
+  - 其餘查詢（尤其是條件可選、可組合的搜尋）一律使用 **Specification**，條件拆成可重用的小單元，空值條件自動忽略，方便未來擴充篩選條件
+- **N+1 查詢**：依功能實際情況評估，遇到時再選擇合適的解法（如 `@EntityGraph`、fetch join、批次載入）
+- **軟刪除不自動排除**：查詢 `users` 時必須**自行加上** `is_deleted = false` 條件（如 `findByEmailAndIsDeletedFalse`），不使用 `@SQLRestriction` 等自動過濾機制
+- **稽核欄位自動填寫**：使用 Spring Data JPA Auditing（`@CreatedBy`、`@CreatedDate`、`@LastModifiedBy`、`@LastModifiedDate`），由 `AuditorAware` 從 SecurityContext 取得目前登入的使用者 ID；無登入者時使用常數 `SYSTEM_USER_ID = 0`
+- **樂觀鎖**：`Article` 以 `@Version` 控制版本，更新時版本不符則回傳 409
+- **API 文件命名**：每個 Controller 明確標註 `@Tag`，每支 API 明確指定 `@Operation(operationId = ...)`，API 名稱不隨 Java 類別或方法名稱變動，Swagger UI 也較易閱讀
+  ```java
+  @Tag(name = "Articles", description = "文章管理")
+  @Operation(operationId = "searchArticles", summary = "查詢文章列表")
+  ```
+- **時間型別**：一律使用 `Instant` / `OffsetDateTime`，不使用 `LocalDateTime`；設定 `hibernate.jdbc.time_zone=UTC`，API 回傳 ISO-8601 格式（如 `2026-12-10T05:30:00Z`）
+
+---
+
+## 錯誤處理
+
+- `ErrorCode` 列舉集中管理所有錯誤代碼與對應的 HTTP 狀態碼，代碼清單以 [API.md — 錯誤代碼](../API.md#錯誤代碼) 為準
+- Service 層發生業務錯誤時拋出 `BusinessException(ErrorCode)`
+- `GlobalExceptionHandler`（`@RestControllerAdvice`）統一轉換為 ProblemDetail（RFC 7807）格式回傳，擴充欄位 `code`、`errors`、`traceId`，格式詳見 [API.md — 錯誤格式](../API.md#錯誤格式)
+- Spring Security 的 401 / 403 處理器也輸出相同格式；Token 過期回傳 `TOKEN_EXPIRED`，其餘驗證失敗回傳 `UNAUTHENTICATED`
+- 500 錯誤產生 `traceId`，同時寫入 log 與回應，方便追查
+- **登入失敗一律回傳「帳號或密碼錯誤」**，不區分帳號不存在或密碼錯誤，避免被用來探測帳號是否存在
+
+---
+
+## 測試策略
+
+| 測試類型 | 工具 | 測試重點 |
+|---|---|---|
+| Service 單元測試 | JUnit 5 + Mockito + AssertJ | 商業邏輯、權限判斷、例外情境 |
+| Controller 切片測試 | `@WebMvcTest` + MockMvc + spring-security-test | 參數驗證、狀態碼、回應格式、未登入回 401 |
+| Repository 測試 | `@DataJpaTest` + Testcontainers（PostgreSQL） | 搜尋與分頁查詢、Flyway migration 正確執行 |
+| 整合測試 | `@SpringBootTest` + Testcontainers | 完整流程：登入 → 新增 → 查詢 → 編輯 → 刪除 |
+
+### 覆蓋率
+
+- 使用 **JaCoCo** 產生 HTML 覆蓋率報表
+- 門檻：整體 **Line Coverage ≥ 80%**，未達標則建置失敗
+- 排除 `config`、`dto`、`entity` 等不含邏輯的類別
+
+### 使用 Podman 執行 Testcontainers
+
+Testcontainers 預設尋找 Docker，改用 Podman 時需額外設定：
+
+> 待補（`DOCKER_HOST` 指向 Podman socket、`TESTCONTAINERS_RYUK_DISABLED` 等設定方式）
+
+---
+
+## 建置與執行
+
+> 待補
+
+## 資料庫設計
+
+ER 關係與上層設計重點請見[根目錄 README](../README.md#資料庫設計)。
+
+### 共通規則
+
+| 項目 | 規則 |
+|---|---|
+| 主鍵 | `BIGINT GENERATED ALWAYS AS IDENTITY`，對應 JPA `GenerationType.IDENTITY` |
+| 命名 | 資料表、欄位使用 snake_case；資料表名稱用複數 |
+| 時間 | 一律使用 `TIMESTAMPTZ`，以 UTC 儲存 |
+| 稽核欄位 | `create_user`、`create_datetime`、`update_user`、`update_datetime`，全部 NOT NULL（關聯表除外） |
+| 稽核使用者 | 存使用者 ID（`BIGINT`），**不加外鍵**；系統建立的資料以 `0` 代表 SYSTEM |
+| `create_user` | 不設預設值，避免程式漏填時被默默記為 SYSTEM |
+| `update_*` | 新增時與 `create_*` 相同（Spring Data Auditing 預設行為），代表「最後一次異動」 |
+| 列舉值 | 使用 `VARCHAR` + `CHECK`，不使用 PostgreSQL 原生 `ENUM`（新增值需 `ALTER TYPE`，不易維護） |
+
+### 資料表定義
+
+#### users — 使用者（軟刪除）
+
+```sql
+CREATE TABLE users (
+    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    email            VARCHAR(255) NOT NULL,
+    password_hash    VARCHAR(100) NOT NULL,          -- BCrypt 雜湊固定 60 字元，保留空間
+    display_name     VARCHAR(50)  NOT NULL,          -- 文章列表顯示的作者名稱
+    is_deleted       BOOLEAN      NOT NULL DEFAULT false,
+    delete_user      BIGINT,
+    delete_datetime  TIMESTAMPTZ,
+    create_user      BIGINT       NOT NULL,
+    create_datetime  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    update_user      BIGINT       NOT NULL,
+    update_datetime  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CONSTRAINT ck_users_soft_delete CHECK (
+        (is_deleted = false AND delete_user IS NULL     AND delete_datetime IS NULL) OR
+        (is_deleted = true  AND delete_user IS NOT NULL AND delete_datetime IS NOT NULL)
+    )
+);
+
+-- 只有「未刪除」的帳號之間 Email 不可重複，刪除後可重新使用
+CREATE UNIQUE INDEX uk_users_email_active ON users (lower(email)) WHERE is_deleted = false;
+```
+
+- `is_deleted` 作為判斷依據；`delete_user`、`delete_datetime` 記錄刪除者與刪除時間
+- `ck_users_soft_delete` 確保三個欄位狀態一致，不會出現「已刪除但沒有刪除時間」等矛盾資料
+
+#### articles — 文章
+
+```sql
+CREATE TABLE articles (
+    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    title            VARCHAR(100) NOT NULL CHECK (btrim(title) <> ''),
+    content          TEXT         NOT NULL CHECK (btrim(content) <> ''),
+    status           VARCHAR(20)  NOT NULL DEFAULT 'DRAFT'
+                     CHECK (status IN ('DRAFT', 'PUBLISHED')),
+    author_id        BIGINT       NOT NULL REFERENCES users (id),
+    version          BIGINT       NOT NULL DEFAULT 0,   -- 樂觀鎖
+    create_user      BIGINT       NOT NULL,
+    create_datetime  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    update_user      BIGINT       NOT NULL,
+    update_datetime  TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE INDEX idx_articles_author_id       ON articles (author_id);
+CREATE INDEX idx_articles_create_datetime ON articles (create_datetime DESC);  -- 列表預設依建立時間排序
+```
+
+- `author_id` 是業務上的作者；`create_user` 是稽核紀錄，兩者意義不同，皆保留
+- 使用者採軟刪除，資料列仍存在，`author_id` 外鍵不受影響
+
+#### tags — 標籤
+
+```sql
+CREATE TABLE tags (
+    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name             VARCHAR(50)  NOT NULL,
+    create_user      BIGINT       NOT NULL,
+    create_datetime  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    update_user      BIGINT       NOT NULL,
+    update_datetime  TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX uk_tags_name ON tags (lower(name));
+```
+
+- 標籤由使用者自由輸入，不存在時自動建立；名稱會先去除頭尾空白，比對不分大小寫
+
+#### article_tags — 文章與標籤的關聯
+
+```sql
+CREATE TABLE article_tags (
+    article_id  BIGINT NOT NULL REFERENCES articles (id) ON DELETE CASCADE,
+    tag_id      BIGINT NOT NULL REFERENCES tags (id),
+    PRIMARY KEY (article_id, tag_id)
+);
+
+CREATE INDEX idx_article_tags_tag_id ON article_tags (tag_id);
+```
+
+- 關聯表不加稽核欄位：JPA `@ManyToMany` 不會自動填寫稽核欄位，若要加需將關聯表改為獨立 Entity，成本與效益不符
+- 刪除文章時自動刪除其關聯（`ON DELETE CASCADE`）
+
+### Migration 規劃
+
+```
+src/main/resources/db/
+├── migration/                     ← 所有環境都會執行
+│   ├── V1__create_users.sql
+│   ├── V2__create_articles.sql
+│   └── V3__create_tags.sql        （含 article_tags）
+└── seed/                          ← 只有 local / dev / sit 會執行
+    ├── V1001__seed_users.sql      （測試帳號）
+    └── V1002__seed_articles.sql   （範例文章，讓分頁有資料可看）
+```
+
+- 各 Profile 透過 `spring.flyway.locations` 決定執行範圍，`prod` 只執行 `db/migration`
+- Seed 版本號從 `1001` 開始，與結構變更的版本號分開，避免衝突
+- 已執行過的 migration **不可修改**（Flyway 會比對 checksum），結構變更一律新增檔案
+- Hibernate 設定 `ddl-auto=validate`，資料表只由 Flyway 管理
+- Flyway 10 以上需額外加入 `flyway-database-postgresql` 依賴

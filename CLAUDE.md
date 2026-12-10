@@ -1,0 +1,105 @@
+# CLAUDE.md
+
+本檔案為所有在此專案工作的 agent 必須遵守的規則。
+
+---
+
+## 專案文件
+
+| 文件 | 用途 |
+|---|---|
+| `README.md` | 上層設計理念、系統架構 |
+| `API.md` | **前後端共同遵守的 API 規格**。撰寫 DTO、驗證規則、錯誤代碼、前端型別與 Zod 規則前必須先閱讀；API 有變更時**先更新 API.md** 再改程式碼 |
+| `backend/README.md` | 後端架構與設計細節 |
+| `frontend/README.md` | 前端架構與設計細節 |
+
+---
+
+## Commit Message 規範
+
+採用 [Conventional Commits](https://www.conventionalcommits.org/) 格式，**所有 commit 一律遵守**。
+
+### 格式
+
+```
+<type>(<scope>): <subject>
+
+<body>
+
+<footer>
+```
+
+- 第一行（header）必填；`body`、`footer` 選填，與上一段之間空一行
+- 全部使用**英文**
+
+### type（必填）
+
+| type | 用途 |
+|---|---|
+| `feat` | 新增功能 |
+| `fix` | 修正錯誤 |
+| `docs` | 只修改文件（README、API.md 等） |
+| `style` | 不影響程式邏輯的格式調整（空白、縮排、分號） |
+| `refactor` | 重構，既不新增功能也不修正錯誤 |
+| `perf` | 效能改善 |
+| `test` | 新增或修改測試 |
+| `build` | 建置系統或相依套件（pom.xml、package.json） |
+| `ci` | CI 設定 |
+| `chore` | 其他雜項（.gitignore、compose、環境設定範本等） |
+| `revert` | 還原先前的 commit |
+
+### scope（選填）
+
+| scope | 範圍 |
+|---|---|
+| `backend` | `backend/` 下的變更 |
+| `frontend` | `frontend/` 下的變更 |
+| `api` | `API.md` 的規格變更 |
+| `infra` | Compose、Dockerfile、nginx 等部署相關 |
+| （省略） | 跨多個範圍或根目錄的文件、設定 |
+
+### subject（必填）
+
+- 使用**祈使句**、現在式：`add`、`fix`、`update`，而非 `added`、`fixes`
+- **首字小寫**，結尾**不加句號**
+- header 整行不超過 **72 字元**
+- 描述「做了什麼」，而非「怎麼做」
+
+### body（選填）
+
+- 說明**為什麼**要做這個變更，以及與先前行為的差異
+- 每行不超過 72 字元
+
+### footer（選填）
+
+- 破壞性變更：以 `BREAKING CHANGE: <說明>` 開頭，並在 header 的 type 或 scope 後加上 `!`
+
+### 範例
+
+```
+docs: init spec docs
+chore: add compose and env example
+build(backend): add flyway and testcontainers dependencies
+feat(backend): add article search api with pagination
+feat(frontend): add article form dialog
+fix(frontend): redirect to login when token expired
+test(backend): add article service unit tests
+refactor(backend): extract article specifications
+docs(api): add tag search endpoint
+```
+
+破壞性變更：
+
+```
+feat(api)!: change page parameter to start from 1
+
+BREAKING CHANGE: the page query parameter of GET /articles now starts
+from 1 instead of 0.
+```
+
+### Commit 原則
+
+- **一個 commit 只做一件事**：前端與後端的變更原則上分開提交
+- **只在使用者要求時才 commit**；commit 前先執行 `git status` 與 `git diff` 確認內容
+- **不提交任何機密**：根目錄 `.env`、金鑰、密碼等；只提交 `.env.example`
+- **不加 `Co-Authored-By` 等 AI 署名**：commit message 只包含 header、body、footer，不附加任何 agent 或 AI 工具的署名資訊
