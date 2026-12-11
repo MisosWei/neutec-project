@@ -10,7 +10,7 @@
 |---|---|
 | 前端 | Vue 3 |
 | 後端 | Java 21、Spring Boot 4.1 |
-| 資料庫 | PostgreSQL |
+| 資料庫 | PostgreSQL 18 |
 | Schema Migration | Flyway |
 | 容器 | Podman（相容 Docker），使用 Compose 一次啟動 |
 
@@ -70,6 +70,7 @@
 ### 6. 環境與設定管理
 
 - **同一套程式碼，透過設定切換環境**：以 Spring Profile 區分 `local` / `dev` / `sit` / `prod`，不需修改程式碼
+- **單一變數統一環境**：Compose 以 `APP_ENV` 同時決定後端的 Spring Profile 與前端的打包模式，前後端不會使用不同的環境設定
 - **敏感資料不進版控**：DB 帳號密碼、JWT 金鑰等透過環境變數（`.env`）注入，僅提供 `.env.example` 範本
 - **開發工具預設關閉**：Swagger 預設關閉，只在 `local` / `dev` / `sit` 開啟，避免在正式環境暴露 API 細節
 - **測試資料與正式結構分開**：資料表結構的 migration 所有環境都會執行；測試帳號與範例文章只在 `local` / `dev` / `sit` 載入，正式環境不會有測試資料
@@ -138,7 +139,7 @@ Token 過期或無效 → 後端回 401 → 前端清除登入狀態，導回登
 | 模式 | 用途 | 方式 |
 |---|---|---|
 | 開發模式 | 日常開發，修改即時生效 | Compose 只啟動 db；後端 `mvn spring-boot:run`、前端 `npm run dev`（Vite proxy 將 `/api` 轉給後端） |
-| 完整模式 | 交付、測試、展示 | `podman compose up --build`，三個服務一次啟動 |
+| 完整模式 | 交付、測試、展示 | `podman compose up --build -d`，三個服務一次啟動 |
 
 兩種模式下前端都以相對路徑 `/api` 呼叫後端，程式碼不需修改。
 
@@ -197,7 +198,66 @@ Vue 3 + TypeScript + Vite，搭配 Element Plus，採用先依技術分層、層
 
 ## 本地執行方式
 
-> 待補
+### 事前準備
+
+| 工具 | 用途 |
+|---|---|
+| Podman + podman-compose（或 Docker + Docker Compose） | 完整模式：以容器啟動全部服務 |
+| JDK 21 | 開發模式：本機執行後端 |
+| Node.js 26 | 開發模式：本機執行前端 |
+
+> 完整模式只需要容器工具，不需安裝 JDK 與 Node.js。以下指令以 Podman 為例，使用 Docker 時將 `podman compose` 替換為 `docker compose` 即可。
+
+### 環境變數
+
+第一次啟動前，複製範本並修改其中的密碼與金鑰：
+
+```sh
+cp .env.example .env
+```
+
+| 變數 | 說明 |
+|---|---|
+| `APP_ENV` | 執行環境（`dev` / `sit` / `prod`），同時決定後端 Spring Profile 與前端打包模式 |
+| `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | 資料庫名稱、帳號、密碼 |
+| `JWT_SECRET` | JWT 簽章金鑰，至少 32 bytes |
+
+- `.env` 不進版控；未設定必要變數時，Compose 會直接報錯並停止
+
+### 完整模式（一次啟動全部服務）
+
+```sh
+podman compose up --build -d
+```
+
+| 服務 | 網址 |
+|---|---|
+| 前端 | http://localhost:8080 |
+| Swagger UI | http://localhost:8081/swagger-ui.html |
+| PostgreSQL | `127.0.0.1:5432` |
+
+- 啟動順序：db 健康檢查通過後啟動 backend，backend 啟動後再啟動 frontend
+- 停止：`podman compose down`；連同資料一併刪除：`podman compose down -v`
+- 修改程式碼後重新建置：`podman compose up --build -d --force-recreate`（podman-compose 重新建置映像檔後，需加上 `--force-recreate` 才會以新映像檔重建容器）
+
+### 開發模式（前後端在本機執行）
+
+```sh
+# 1. 只啟動資料庫
+podman compose up -d db
+
+# 2. 啟動後端（local profile，http://localhost:8081）
+cd backend
+JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+
+# 3. 啟動前端（http://localhost:9080）
+cd frontend
+npm ci
+npm run dev
+```
+
+- 以 IntelliJ 啟動後端時，於 Run Configuration 設定 `Active profiles: local`（或 VM options `-Dspring.profiles.active=local`），JDK 選擇 21
+- `JAVA_HOME=$(/usr/libexec/java_home -v 21)` 為 macOS 寫法；其他系統請將 `JAVA_HOME` 指向 JDK 21
 
 ## API 文件
 
@@ -225,5 +285,6 @@ Vue 3 + TypeScript + Vite，搭配 Element Plus，採用先依技術分層、層
 ### 未來可擴充
 
 - **Refresh Token**：目前 Access Token 有效 30 分鐘，逾時需重新登入；未來可加入 Refresh Token，在使用者持續操作時自動延長登入狀態
+- **後端健康檢查**：加入 Spring Boot Actuator，以 `/actuator/health` 作為 Compose 健康檢查，frontend 等待 backend 真正就緒後才啟動
 - **列表排序**：目前固定依建立時間由新到舊；未來可開放依標題、更新時間等欄位排序
 - **E2E 測試**：目前後端以整合測試涵蓋完整流程；未來可加入 Playwright 驗證瀏覽器端的完整操作

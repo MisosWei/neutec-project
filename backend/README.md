@@ -65,6 +65,7 @@ backend/
 ├── .mvn/wrapper/                            Maven Wrapper 設定
 ├── mvnw / mvnw.cmd                          Maven Wrapper（macOS、Linux / Windows），不需另外安裝 Maven
 ├── pom.xml
+├── .dockerignore
 └── Dockerfile
 ```
 
@@ -176,7 +177,7 @@ public class BlogAdminApplication { ... }
 |---|---|---|
 | Service 單元測試 | JUnit 5 + Mockito + AssertJ | 商業邏輯、權限判斷、例外情境 |
 | Controller 切片測試 | `@WebMvcTest` + MockMvc + spring-security-test | 參數驗證、狀態碼、回應格式、未登入回 401 |
-| Repository 測試 | `@DataJpaTest` + Testcontainers（PostgreSQL） | 搜尋與分頁查詢、Flyway migration 正確執行 |
+| Repository 測試 | `@DataJpaTest` + Testcontainers（PostgreSQL 18，與執行環境相同） | 搜尋與分頁查詢、Flyway migration 正確執行 |
 | 整合測試 | `@SpringBootTest` + Testcontainers | 完整流程：登入 → 新增 → 查詢 → 編輯 → 刪除 |
 
 ### 覆蓋率
@@ -196,7 +197,31 @@ Testcontainers 預設尋找 Docker，改用 Podman 時需額外設定：
 
 ## 建置與執行
 
-> 待補
+本機執行方式（開發模式、IntelliJ 設定）請見[根目錄 README — 本地執行方式](../README.md#本地執行方式)。
+
+| 指令（於 `backend/` 執行，`JAVA_HOME` 需指向 JDK 21） | 說明 |
+|---|---|
+| `./mvnw spring-boot:run -Dspring-boot.run.profiles=local` | 以 local profile 啟動（http://localhost:8081） |
+| `./mvnw test` | 執行測試 |
+| `./mvnw verify` | 執行測試並產生覆蓋率報表（`target/site/jacoco/index.html`），未達門檻則失敗 |
+| `./mvnw package -DskipTests` | 打包執行檔（`target/*.jar`） |
+
+### 容器
+
+**多階段建置**：
+
+| 階段 | 映像檔 | 內容 |
+|---|---|---|
+| 建置 | `eclipse-temurin:21-jdk` | 先複製 Maven Wrapper 與 `pom.xml` 下載依賴，再複製原始碼打包（`-DskipTests`），並將 jar 解壓為分層目錄 |
+| 執行 | `eclipse-temurin:21-jre` | 依序複製各層，以一般使用者執行，監聽 8080 |
+
+- **分層 jar**：以 `java -Djarmode=tools -jar application.jar extract --layers` 將 jar 拆為 `dependencies`、`spring-boot-loader`、`snapshot-dependencies`、`application` 四層；只修改程式碼時僅需重建最上層
+- **先下載依賴再複製原始碼**：只修改原始碼時，下載依賴的映像檔層可直接使用快取
+- **建置時略過測試**：Testcontainers 無法在映像檔建置過程中啟動容器，測試於本機或 CI 執行
+- 映像檔只指定主版本，自動取得安全性修補
+- `.dockerignore` 排除 `target`、`.idea` 等
+- 容器內的環境變數由 Compose 注入：`SPRING_PROFILES_ACTIVE`（= `APP_ENV`）、`SPRING_DATASOURCE_*`、`JWT_SECRET`
+- **健康檢查**：目前 frontend 只等待 backend 容器啟動；待加入 Spring Boot Actuator 並完成 `SecurityConfig` 後，再以 `/actuator/health` 作為健康檢查（見根目錄 README「未來可擴充」）
 
 ## 資料庫設計
 

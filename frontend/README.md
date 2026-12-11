@@ -86,6 +86,7 @@ frontend/
 ├── eslint.config.mjs
 ├── nginx/
 │   └── default.conf.template     nginx 設定樣板，所有環境共用
+├── .dockerignore
 └── Dockerfile
 ```
 
@@ -281,12 +282,24 @@ npm run gen:api
 
 ## 容器
 
-- **多階段建置**：以 Node 打包，再交由 nginx 提供靜態檔
-- 以 build arg `BUILD_MODE` 指定打包的環境（預設 `dev`），對應 `env/.env.[mode]`
-- 使用 `nginxinc/nginx-unprivileged` 映像檔：預設以一般使用者執行並監聽 8080，符合 Podman rootless 的需求
-- nginx 負責
-  - 提供 SPA 靜態檔（找不到的路徑回傳 `index.html`，交由前端路由處理）
-  - 將 `/api` 轉發至 backend
+**多階段建置**：
+
+| 階段 | 映像檔 | 內容 |
+|---|---|---|
+| 建置 | `node:26-alpine` | 先複製 `package.json`、`package-lock.json` 執行 `npm ci`，再複製原始碼執行 `npm run build:${BUILD_MODE}` |
+| 執行 | `nginxinc/nginx-unprivileged:stable-alpine` | 只放打包後的 `dist/` 與 nginx 樣板，以一般使用者執行並監聽 8080 |
+
+- `BUILD_MODE` 由 Compose 傳入，值與根目錄 `.env` 的 `APP_ENV` 相同（`dev` / `sit` / `prod`），對應 `env/.env.[mode]`
+- 先安裝套件再複製原始碼：只修改原始碼時，安裝套件的映像檔層可直接使用快取
+- 映像檔只指定主版本（或 nginx 的 `stable` 通道），自動取得安全性修補
+- `.dockerignore` 排除 `node_modules`、`dist`、`coverage` 等
+
+nginx 負責：
+
+- 提供 SPA 靜態檔：找不到的路徑回傳 `index.html`，交由前端路由處理
+- 將 `/api/` 轉發至 backend
+- **快取**：`assets/` 下的檔案名稱含 hash，設定長期快取（`immutable`）；`index.html` 設定 `no-cache`，部署新版本後立即生效
+- 啟用 gzip 壓縮
 
 ### nginx 設定樣板
 
