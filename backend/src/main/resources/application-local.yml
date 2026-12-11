@@ -11,7 +11,7 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD:blog_admin}
 
   flyway:
-    # 結構 migration + 測試資料
+    # 結構 migration + 測試資料（R__*.sql）
     locations: classpath:db/migration,classpath:db/seed
 
 springdoc:

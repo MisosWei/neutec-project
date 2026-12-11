@@ -28,6 +28,13 @@ logging:
     # 每一行 log 附上請求追蹤碼
     level: "%5p [%X{traceId:-}]"
 
+management:
+  endpoints:
+    web:
+      exposure:
+        # 只開放健康檢查
+        include: health
+
 # Swagger / OpenAPI 預設關閉
 springdoc:
   api-docs:

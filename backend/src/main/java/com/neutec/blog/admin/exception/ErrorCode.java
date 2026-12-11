@@ -15,6 +15,7 @@ public enum ErrorCode {
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "帳號或密碼錯誤"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "請先登入"),
     TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "登入已逾時，請重新登入"),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "沒有權限執行此操作"),
     ARTICLE_FORBIDDEN(HttpStatus.FORBIDDEN, "沒有權限操作此文章"),
     ARTICLE_NOT_FOUND(HttpStatus.NOT_FOUND, "文章不存在或已被刪除"),
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "找不到指定的資源"),

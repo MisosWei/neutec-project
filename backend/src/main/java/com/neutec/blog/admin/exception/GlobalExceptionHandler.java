@@ -52,6 +52,7 @@ import org.springframework.web.util.DisconnectedClientHelper;
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     static final String TYPE_MISMATCH_MESSAGE = "格式不正確";
+    private static final URI BLANK_TYPE = URI.create("about:blank");
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ProblemDetail> handleBusiness(BusinessException ex, HttpServletRequest request) {
@@ -246,6 +247,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static ProblemDetail problem(ErrorCode code, HttpStatusCode status, String path) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, code.getDefaultMessage());
+        problem.setType(BLANK_TYPE);
         problem.setInstance(URI.create(path));
         problem.setProperty("code", code.name());
         return problem;
@@ -253,6 +255,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static ProblemDetail problem(ErrorCode code, String detail, String path) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(code.getStatus(), detail);
+        problem.setType(BLANK_TYPE);
         problem.setInstance(URI.create(path));
         problem.setProperty("code", code.name());
         return problem;
