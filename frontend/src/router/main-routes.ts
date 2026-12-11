@@ -1,17 +1,32 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type Router, type RouterHistory } from 'vue-router'
 
+import { RouteName } from '@/enums/route-name'
+import { loginRoute, requiresAuth } from '@/router/session'
 import { staticRoutes } from '@/router/static-routes'
+import { useAuthStore } from '@/stores/auth'
+import { useLoadingStore } from '@/stores/loading'
+import { safeRedirect } from '@/utils/safe-redirect'
 
-const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
-  routes: staticRoutes,
-})
+/** 建立 router 與路由守衛 */
+export const createAppRouter = (history: RouterHistory): Router => {
+  const router = createRouter({ history, routes: staticRoutes })
 
-router.beforeEach(() => {
-  // TODO: 路由守衛
-  // - to.matched.some((r) => r.meta.requiresAuth) 且未登入時，導向 /login 並帶 redirect 參數
-  // - JWT 過期時清除登入狀態並導向 /login
-  // - 已登入者進入 /login 時導向文章列表
-})
+  router.beforeEach((to) => {
+    useLoadingStore().show()
+    const auth = useAuthStore()
 
-export default router
+    if (requiresAuth(to) && !auth.isLoggedIn) {
+      return loginRoute(to.fullPath)
+    }
+    if (to.name === RouteName.LOGIN && auth.isLoggedIn) {
+      return safeRedirect(to.query.redirect)
+    }
+  })
+
+  router.afterEach(() => useLoadingStore().hide())
+  router.onError(() => useLoadingStore().hide())
+
+  return router
+}
+
+export default createAppRouter(createWebHistory(import.meta.env.BASE_URL))

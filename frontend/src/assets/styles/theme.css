@@ -1,0 +1,36 @@
+/* Element Plus 主題變數 */
+
+html:root {
+  --el-color-primary: #0a4fe0;
+  --el-color-primary-light-3: #4b87ff;
+  --el-color-primary-light-5: #84a7f0;
+  --el-color-primary-light-7: #b5caf6;
+  --el-color-primary-light-8: #cedcf9;
+  --el-color-primary-light-9: #e7eefc;
+  --el-color-primary-dark-2: #083fb3;
+
+  --el-color-success: #1f7a45;
+  --el-color-success-light-8: #c4ecd2;
+  --el-color-success-light-9: #e6f9ed;
+
+  --el-color-warning: #8a5a00;
+
+  --el-color-danger: #c62f3b;
+  --el-color-danger-light-3: #d66d75;
+  --el-color-danger-light-5: #e2979d;
+  --el-color-danger-light-9: #fceef0;
+  --el-color-error: #c62f3b;
+  --el-color-error-light-9: #fceef0;
+
+  --el-color-info: #5c6670;
+
+  --el-text-color-primary: #0c0c0d;
+  --el-text-color-regular: #3d4650;
+  --el-bg-color-page: #f7fafc;
+  --el-border-radius-base: 6px;
+  --el-font-family: -apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+
+  /* 品牌色 */
+  --app-brand-line: linear-gradient(90deg, #8fe9ff, #2f7df0);
+  --app-accent: #ffdb1f;
+}
