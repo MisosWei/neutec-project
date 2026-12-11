@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.eslintcache
+.idea/
+.vscode/
+.DS_Store
+Dockerfile
+.dockerignore
+README.md
