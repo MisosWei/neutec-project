@@ -40,6 +40,7 @@
 | 認證 | 除登入外，所有 API 必須帶 `Authorization: Bearer <accessToken>` |
 | 錯誤 | 一律使用 [ProblemDetail（RFC 7807）](#錯誤格式) 格式 |
 | 錯誤訊息語系 | 繁體中文，前端可直接顯示 |
+| 追蹤碼 | 所有回應（含成功）皆帶 `X-Trace-Id` header；後端 log 每一行記錄相同的值 |
 
 ### 共用物件
 
@@ -379,7 +380,7 @@
 | `instance` | RFC 7807 | 發生錯誤的請求路徑 |
 | `code` | 擴充 | [錯誤代碼](#錯誤代碼)，前端依此判斷處理方式 |
 | `errors` | 擴充 | 欄位驗證錯誤清單，僅 `VALIDATION_FAILED` 時出現 |
-| `traceId` | 擴充 | 追蹤碼，僅 500 錯誤時出現；後端 log 會記錄相同的值 |
+| `traceId` | 擴充 | 追蹤碼，僅 500 錯誤時出現於 body；值與 `X-Trace-Id` header 相同 |
 
 **欄位驗證失敗（400）**
 
@@ -421,11 +422,14 @@
 
 | code | 狀態碼 | 情境 | 前端處理 |
 |---|---|---|---|
-| `VALIDATION_FAILED` | 400 | 欄位驗證失敗 | 將 `errors` 顯示於對應欄位 |
+| `VALIDATION_FAILED` | 400 | 欄位驗證失敗、參數型別錯誤 | 將 `errors` 顯示於對應欄位 |
+| `MALFORMED_REQUEST` | 400 | 請求無法解析（JSON 格式錯誤、列舉值不正確、不支援的 Content-Type 等） | 顯示通用錯誤提示 |
 | `INVALID_CREDENTIALS` | 401 | 帳號或密碼錯誤 | 登入頁顯示「帳號或密碼錯誤」 |
 | `UNAUTHENTICATED` | 401 | 未帶 Token 或 Token 無效 | 清除登入狀態，導回登入頁 |
 | `TOKEN_EXPIRED` | 401 | Token 已過期 | 清除登入狀態，導回登入頁並提示「登入已逾時，請重新登入」 |
 | `ARTICLE_FORBIDDEN` | 403 | 不是作者本人 | 提示「沒有權限操作此文章」 |
 | `ARTICLE_NOT_FOUND` | 404 | 文章不存在 | 提示「文章不存在或已被刪除」，並重新查詢列表 |
+| `RESOURCE_NOT_FOUND` | 404 | API 路徑不存在 | 顯示通用錯誤提示 |
+| `METHOD_NOT_ALLOWED` | 405 | 不支援的 HTTP 方法 | 顯示通用錯誤提示 |
 | `ARTICLE_VERSION_CONFLICT` | 409 | 文章已被其他人修改 | 提示並讓使用者選擇重新載入 |
 | `INTERNAL_ERROR` | 500 | 未預期錯誤 | 顯示通用錯誤訊息與 `traceId` |
