@@ -24,7 +24,10 @@ import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -48,6 +51,7 @@ import org.springframework.web.bind.annotation.RestController;
 @ContextConfiguration(classes = BlogAdminApplication.class)
 @Import(GlobalExceptionHandlerTest.TestController.class)
 @WithMockUser
+@ExtendWith(OutputCaptureExtension.class)
 class GlobalExceptionHandlerTest {
 
     private static final String PROBLEM_JSON = "application/problem+json";
@@ -67,6 +71,15 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.instance").value("/test/business"))
                 .andExpect(jsonPath("$.errors").doesNotExist())
                 .andExpect(jsonPath("$.traceId").doesNotExist());
+    }
+
+    @Test
+    void invalidCredentials_logsClientIp(CapturedOutput output) throws Exception {
+        mockMvc.perform(get("/test/invalid-credentials"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+
+        assertThat(output).contains("Login failed: ip=127.0.0.1");
     }
 
     @Test
@@ -233,6 +246,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/business")
         void business() {
             throw new BusinessException(ErrorCode.ARTICLE_NOT_FOUND);
+        }
+
+        @GetMapping("/invalid-credentials")
+        void invalidCredentials() {
+            throw new BusinessException(ErrorCode.INVALID_CREDENTIALS);
         }
 
         @PostMapping("/body")

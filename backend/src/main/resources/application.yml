@@ -23,6 +23,10 @@ spring:
     # 只執行結構 migration
     locations: classpath:db/migration
 
+server:
+  # 以反向代理傳遞的 X-Forwarded-* 作為用戶端 IP 與協定
+  forward-headers-strategy: native
+
 logging:
   pattern:
     # 每一行 log 附上請求追蹤碼

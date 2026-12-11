@@ -56,6 +56,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ProblemDetail> handleBusiness(BusinessException ex, HttpServletRequest request) {
+        if (ex.getErrorCode() == ErrorCode.INVALID_CREDENTIALS) {
+            log.warn("Login failed: ip={}", request.getRemoteAddr());
+        }
         return respond(problem(ex.getErrorCode(), ex.getMessage(), request.getRequestURI()));
     }
 
