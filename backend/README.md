@@ -101,27 +101,36 @@ com.neutec.blog.admin
 │   └── tag/         TagResponse
 ├── mapper/
 │   └── article/     ArticleMapper（Entity ↔ DTO）
-├── exception/       GlobalExceptionHandler、BusinessException、ErrorCode
-├── security/        SecurityConfig、JwtTokenProvider、JwtAuthenticationFilter、
+├── exception/       GlobalExceptionHandler、BusinessException、ErrorCode、FieldErrorItem
+├── security/        SecurityConfig、SecurityAuditorAware、JwtTokenProvider、JwtAuthenticationFilter、
 │                    驗證失敗（401）與權限不足（403）處理器
-└── config/          OpenApiConfig、JpaAuditingConfig、AppProperties
+├── filter/          TraceIdFilter（請求追蹤碼）
+└── config/          JpaConfig、OpenApiConfig、AppProperties
 ```
 
-- `exception`、`security`、`config` 為所有功能共用，不再依功能細分
+- `exception`、`security`、`filter`、`config` 為所有功能共用，不再依功能細分
 
 ### 啟動類別放在 `app/` 的配套設定
 
 Spring Boot 預設只掃描**啟動類別所在的套件及其子套件**。啟動類別放在 `com.neutec.blog.admin.app` 後，`controller`、`service` 等是它的「兄弟」套件而非子套件，因此需明確指定掃描範圍：
 
 ```java
-@SpringBootApplication(scanBasePackages = "com.neutec.blog.admin")    // Bean
-@EnableJpaRepositories(basePackages = "com.neutec.blog.admin.repository")
-@EntityScan(basePackages = "com.neutec.blog.admin.entity")
+@SpringBootApplication(scanBasePackages = "com.neutec.blog.admin")
 @ConfigurationPropertiesScan(basePackages = "com.neutec.blog.admin.config")
 public class BlogAdminApplication { ... }
+
+@Configuration(proxyBeanMethods = false)
+@EnableJpaRepositories(basePackages = "com.neutec.blog.admin.repository")
+@EntityScan(basePackages = "com.neutec.blog.admin.entity")
+@EnableJpaAuditing(...)
+public class JpaConfig { ... }
 ```
 
+- **JPA 相關的掃描與 Auditing 放在獨立的 `config/JpaConfig`，不放在啟動類別上**：切片測試會載入啟動類別上的所有註解，若 `@EnableJpaRepositories` 寫在啟動類別上，`@WebMvcTest` 也會嘗試建立 JPA 元件而失敗；獨立的 `@Configuration` 類別則會被切片測試自動排除
+
 測試同樣受影響：`@WebMvcTest`、`@DataJpaTest` 等切片測試會從測試類別所在的套件**往上層**尋找啟動類別，找不到 `app` 底下的 `BlogAdminApplication`，因此切片測試需以 `@ContextConfiguration(classes = BlogAdminApplication.class)` 明確指定。
+
+- **JPA 切片測試（`@DataJpaTest`）需另外 `@Import({JpaConfig.class, SecurityAuditorAware.class})`**：切片測試會排除掃描到的 `@Configuration` 與 `@Component` 類別；缺少 `JpaConfig` 時找不到 Repository 與 Entity，缺少 `SecurityAuditorAware` 時無法取得稽核使用者（稽核欄位為 NOT NULL，寫入會失敗）
 
 ---
 
@@ -140,6 +149,7 @@ public class BlogAdminApplication { ... }
 
 - **Service 介面與實作分離**：每個 Service 定義 interface，實作類別以 `Impl` 結尾（如 `ArticleService` / `ArticleServiceImpl`）
 - **物件轉換使用 MapStruct**：編譯時期產生轉換程式碼，避免手寫轉換的重複與遺漏；於 `pom.xml` 統一設定 `-Amapstruct.defaultComponentModel=spring`，產生的 Mapper 皆為 Spring Bean，各 Mapper 不需重複指定 `componentModel`
+- **Entity 不覆寫 `equals` / `hashCode`**：使用 Java 預設的物件相等判斷
 - **Lombok 使用原則**
   - Entity 只使用 `@Getter`、`@Setter`、`@NoArgsConstructor` 等，**不使用 `@Data`**，避免 `equals` / `hashCode` / `toString` 與 JPA 延遲載入、雙向關聯產生問題
   - DTO 使用 Java `record`，不需要 Lombok
@@ -149,7 +159,7 @@ public class BlogAdminApplication { ... }
   - 其餘查詢（尤其是條件可選、可組合的搜尋）一律使用 **Specification**，條件拆成可重用的小單元，空值條件自動忽略，方便未來擴充篩選條件
 - **N+1 查詢**：依功能實際情況評估，遇到時再選擇合適的解法（如 `@EntityGraph`、fetch join、批次載入）
 - **軟刪除不自動排除**：查詢 `users` 時必須**自行加上** `is_deleted = false` 條件（如 `findByEmailAndIsDeletedFalse`），不使用 `@SQLRestriction` 等自動過濾機制
-- **稽核欄位自動填寫**：使用 Spring Data JPA Auditing（`@CreatedBy`、`@CreatedDate`、`@LastModifiedBy`、`@LastModifiedDate`），由 `AuditorAware` 從 SecurityContext 取得目前登入的使用者 ID；無登入者時使用常數 `SYSTEM_USER_ID = 0`
+- **稽核欄位自動填寫**：使用 Spring Data JPA Auditing（`@CreatedBy`、`@CreatedDate`、`@LastModifiedBy`、`@LastModifiedDate`），由 `AuditorAware` 從 SecurityContext 取得目前登入的使用者 ID；無登入者時使用常數 `SYSTEM_USER_ID = 0`；已登入但無法取得數值 ID 時拋出例外，不會記為 SYSTEM
 - **樂觀鎖**：`Article` 以 `@Version` 控制版本，更新時版本不符則回傳 409
 - **API 文件命名**：每個 Controller 明確標註 `@Tag`，每支 API 明確指定 `@Operation(operationId = ...)`，API 名稱不隨 Java 類別或方法名稱變動，Swagger UI 也較易閱讀
   ```java
@@ -166,7 +176,27 @@ public class BlogAdminApplication { ... }
 - Service 層發生業務錯誤時拋出 `BusinessException(ErrorCode)`
 - `GlobalExceptionHandler`（`@RestControllerAdvice`）統一轉換為 ProblemDetail（RFC 7807）格式回傳，擴充欄位 `code`、`errors`、`traceId`，格式詳見 [API.md — 錯誤格式](../API.md#錯誤格式)
 - Spring Security 的 401 / 403 處理器也輸出相同格式；Token 過期回傳 `TOKEN_EXPIRED`，其餘驗證失敗回傳 `UNAUTHENTICATED`
-- 500 錯誤產生 `traceId`，同時寫入 log 與回應，方便追查
+- 例外與錯誤代碼的對應：
+
+  | 例外 | code |
+  |---|---|
+  | `BusinessException` | 依 `ErrorCode` |
+  | `MethodArgumentNotValidException`（body 驗證）、`HandlerMethodValidationException`（參數驗證）、`ConstraintViolationException` | `VALIDATION_FAILED` + `errors` |
+  | `TypeMismatchException`（如 `page=abc`）、DTO 綁定時的型別錯誤 | `VALIDATION_FAILED` + `errors`，訊息為「格式不正確」 |
+  | `ConversionNotSupportedException`（參數型別沒有對應的 Converter） | `INTERNAL_ERROR` + `traceId` 並寫入 ERROR log |
+  | `HttpMessageNotReadableException`（JSON 格式錯誤、列舉值不正確） | `MALFORMED_REQUEST` |
+  | `NoResourceFoundException` | `RESOURCE_NOT_FOUND` |
+  | `HttpRequestMethodNotSupportedException` | `METHOD_NOT_ALLOWED` |
+  | `ObjectOptimisticLockingFailureException` | `ARTICLE_VERSION_CONFLICT` |
+  | 其他 Spring MVC 內建例外 | 保留原狀態碼；404 → `RESOURCE_NOT_FOUND`、405 → `METHOD_NOT_ALLOWED`、其他 4xx → `MALFORMED_REQUEST`、5xx → `INTERNAL_ERROR` + `traceId` 並寫入 ERROR log |
+  | `AccessDeniedException`、`AuthenticationException` | 不處理，交由 Spring Security 回應 |
+  | 其他所有例外 | `INTERNAL_ERROR` + `traceId`；完整例外只寫入 log |
+  | 用戶端中斷連線（如 Broken pipe） | 不回傳內容，只寫 DEBUG log |
+
+- **欄位路徑**：`errors[].field` 使用請求中的名稱（`@RequestParam` / `@PathVariable` 指定的名稱優先），巢狀屬性與索引保留完整路徑，如 `inner.name`、`tags[1]`
+- **回應已送出時不再寫入錯誤內容**，只寫入 log
+- **驗證錯誤訊息**集中於 `src/main/resources/ValidationMessages.properties`，DTO 以 `message = "{article.title.notBlank}"` 引用；訊息須與 API.md「欄位驗證規則」一致
+- **請求追蹤碼**：`TraceIdFilter` 為每個請求產生 16 碼十六進位的追蹤碼，寫入 log 的 MDC（每一行 log 皆附上）與回應的 `X-Trace-Id` header；500 錯誤的 ProblemDetail 另帶相同值的 `traceId`
 - **登入失敗一律回傳「帳號或密碼錯誤」**，不區分帳號不存在或密碼錯誤，避免被用來探測帳號是否存在
 
 ---
