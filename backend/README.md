@@ -179,6 +179,8 @@ public class JpaConfig { ... }
 - **不需登入的路徑**：`POST /api/v1/auth/login`、`GET /actuator/health`，以及 Swagger（僅 `springdoc.api-docs.enabled=true` 時）；其他路徑一律需要登入
 - **登入 API 忽略請求帶來的 Token**：帶著過期 Token 仍可重新登入
 - **降低以回應時間探測帳號的風險**：帳號不存在時仍執行一次 BCrypt 比對
+- **登入失敗紀錄**：寫入 WARN log，內容為來源 IP，不記錄 Email 與密碼；來源 IP 取自 nginx 設定的 `X-Forwarded-For`，nginx 以實際連線位址覆寫該 header，經由 nginx 的請求無法偽造來源 IP（直接連線至 backend 埠的請求不在此限，該埠僅供本機開發使用）。以 rootless Podman 執行時，埠轉發會遮住真實來源，記錄到的是容器的內部位址
+- **不區分角色**：所有登入者權限相同，文章的修改與刪除權限以「是否為作者本人」判斷
 - **金鑰檢查**：`JWT_SECRET` 未設定或不足 32 bytes 時啟動失敗；`prod` 使用範本或本機的預設金鑰時也會啟動失敗
 - **401 / 403 回應**：`SecurityErrorHandler` 將 Spring Security 的例外轉交 `GlobalExceptionHandler`，與其他錯誤使用相同格式
 

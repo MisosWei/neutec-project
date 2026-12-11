@@ -65,10 +65,10 @@
 
 | scope | 範圍 |
 |---|---|
-| `backend` | `backend/` 下的變更 |
-| `frontend` | `frontend/` 下的變更 |
+| `backend` | `backend/` 下的變更（部署相關檔案除外） |
+| `frontend` | `frontend/` 下的變更（部署相關檔案除外） |
 | `api` | `API.md` 的規格變更 |
-| `infra` | Compose、Dockerfile、nginx 等部署相關 |
+| `infra` | Compose、Dockerfile、nginx 等部署相關（不論所在資料夾） |
 | （省略） | 跨多個範圍或根目錄的文件、設定 |
 
 ### subject（必填）
