@@ -38,6 +38,9 @@ export default defineConfig(
     rules: {
       // 禁止 console，輸出訊息使用 utils/logger.ts
       'no-console': 'error',
+      // 函式一律使用 arrow function
+      'func-style': ['error', 'expression'],
+      'prefer-arrow-callback': 'error',
     },
   },
 
