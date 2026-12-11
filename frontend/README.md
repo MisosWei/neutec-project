@@ -47,25 +47,29 @@ frontend/
 │   ├── api/
 │   │   ├── schema.d.ts           由後端 OpenAPI 自動產生的型別（不可手動修改）
 │   │   └── types/                對應自動產生型別的別名（唯一引用 schema.d.ts 的地方）
-│   ├── assets/styles/            全域樣式
+│   ├── assets/styles/            theme.css（Element Plus 主題變數與品牌色）、main.css（全域樣式）
 │   ├── components/
 │   │   ├── common/               EmptyState、ErrorState 等共用元件
 │   │   └── article/              ArticleFormDialog.vue、article-form.schema.ts（yup 驗證規則）、TagInput.vue
 │   ├── composables/              可重用邏輯，如 useArticleList（列表、搜尋、分頁狀態）
-│   ├── consts/                   常數，如 localStorage 的 key
-│   ├── enums/                    列舉，如 ArticleStatus 與其中文名稱
+│   ├── consts/                   常數，如 localStorage 的 key、路由路徑
+│   ├── enums/                    列舉，如 ErrorCode（錯誤代碼）、RouteName（路由名稱）、ArticleStatus 與其中文名稱
 │   ├── router/
 │   │   ├── static-routes.ts      路由定義
-│   │   └── main-routes.ts        建立 router 與路由守衛
+│   │   ├── main-routes.ts        建立 router 與路由守衛
+│   │   ├── session.ts            登入失效、其他分頁登入登出時的導頁
+│   │   └── route-meta.d.ts       路由 meta 的型別
 │   ├── services/
 │   │   ├── http/
 │   │   │   ├── http-service.ts   建立 Axios 實例
+│   │   │   ├── api-error.ts      API 錯誤
+│   │   │   ├── session-invalid.ts  登入失效的通知
 │   │   │   └── interceptors/     request-auth-interceptor.ts、response-error-interceptor.ts
 │   │   ├── auth-service.ts
 │   │   ├── article-service.ts
 │   │   └── tag-service.ts
 │   ├── stores/                   auth.ts（Token 與登入使用者）、loading.ts（全域 loading）
-│   ├── utils/                    logger.ts、datetime.ts、jwt.ts
+│   ├── utils/                    logger.ts、datetime.ts、safe-redirect.ts
 │   ├── views/
 │   │   ├── AdminLayout.vue       登入後的版面（頁首、登出），作為父路由元件
 │   │   ├── auth/                 LoginView.vue、login-form.schema.ts（yup 驗證規則）
@@ -130,8 +134,8 @@ frontend/
 - **路由守衛**（`main-routes.ts`）
   - 以 `to.matched.some(r => r.meta.requiresAuth)` 判斷（涵蓋父路由繼承），未登入導向登入頁，並以 `redirect` 參數記住原本要前往的頁面，登入後直接帶回
   - 已登入者進入 `/login` 時導向文章列表
-  - **換頁時主動檢查 JWT 是否過期**（解析 Token 的 `exp`），過期即清除登入狀態並導向登入頁，不必等到 API 回傳 401
-- 換頁時顯示全域 loading，完成後關閉
+  - **Token 是否過期只由後端判斷**：前端不以使用者的電腦時間檢查，避免時間不準造成誤判；API 回傳 `TOKEN_EXPIRED` 時才導向登入頁
+- 換頁時於頁面頂端顯示 loading 線條，完成後關閉
 
 ### 延遲載入策略
 
@@ -152,9 +156,10 @@ frontend/
 
 ### 登入頁
 
-- Email 格式與必填驗證、密碼必填驗證
+- Email 格式與必填驗證、密碼必填驗證：離開欄位時驗證，欄位有錯誤後改為輸入當下驗證
 - 送出時按鈕顯示 loading，避免重複送出
-- 登入失敗顯示「帳號或密碼錯誤」
+- 登入失敗時於表單上方顯示「帳號或密碼錯誤」，直到下次送出
+- 登入後回到原本要前往的頁面；`redirect` 參數只接受站內路徑，避免被用來導向外部網站
 
 ### 文章列表頁
 
@@ -220,7 +225,10 @@ npm run gen:api
 
 ### 登入狀態
 
-- 以 Pinia 管理 Token 與登入使用者，並同步存入 localStorage，重新整理後仍保持登入
+- 以 Pinia 管理 Token 與登入使用者，並同步存入 localStorage，重新整理後仍保持登入；localStorage 的資料損壞時視為未登入
+- **多個分頁同步登入狀態**：以瀏覽器的 `storage` 事件偵測，一個分頁登入或登出時，其他分頁跟著導頁
+- **不清除較新的登入狀態**：重新登入後才收到的舊請求 401 會被忽略；收到 401 時若其他分頁已重新登入，直接採用新的登入狀態
+- **HTTP 層不直接操作路由**：攔截器透過 `session-invalid.ts` 通知登入失效，由 `router/session.ts` 負責導頁，避免模組循環引用
 
 ---
 
@@ -249,12 +257,15 @@ npm run gen:api
 ### 樣式
 
 - 元件外觀使用 Element Plus 內建樣式；版面排列使用 Element Plus 的版面元件（如 `el-row` / `el-col`、`el-space`）
+- 主題色與品牌色集中於 `assets/styles/theme.css`：主色為寶藍色，搭配天藍漸層線條與黃色點綴；狀態色較 Element Plus 預設值深，確保文字清晰
+- 登入頁使用漸層背景，登入後的頁面維持素色背景，以閱讀與操作為主
 - 頁面自訂樣式寫在元件內的 Scoped CSS，顏色、間距等盡量引用 Element Plus 的 CSS 變數，保持風格一致
 
 ### 程式碼品質
 
 - **ESLint flat config**：整合 Vue、TypeScript、Prettier 規則
   - **所有環境使用同一套標準**，違規一律視為錯誤，避免本機與正式檢查結果不一致
+  - 函式一律使用 arrow function（`func-style`、`prefer-arrow-callback`）
   - 啟用 `no-console`（錯誤等級），統一使用 `utils/logger.ts`
   - 自動產生的檔案（`src/api/schema.d.ts`、`auto-imports.d.ts`、`components.d.ts`）不做檢查；手寫的 `src/api/types/` 仍需檢查
 - **tsconfig**：啟用 `strict` 模式，各設定附註解說明
