@@ -427,6 +427,7 @@
 | `INVALID_CREDENTIALS` | 401 | 帳號或密碼錯誤 | 登入頁顯示「帳號或密碼錯誤」 |
 | `UNAUTHENTICATED` | 401 | 未帶 Token 或 Token 無效 | 清除登入狀態，導回登入頁 |
 | `TOKEN_EXPIRED` | 401 | Token 已過期 | 清除登入狀態，導回登入頁並提示「登入已逾時，請重新登入」 |
+| `FORBIDDEN` | 403 | 沒有權限執行此操作 | 提示「沒有權限執行此操作」 |
 | `ARTICLE_FORBIDDEN` | 403 | 不是作者本人 | 提示「沒有權限操作此文章」 |
 | `ARTICLE_NOT_FOUND` | 404 | 文章不存在 | 提示「文章不存在或已被刪除」，並重新查詢列表 |
 | `RESOURCE_NOT_FOUND` | 404 | API 路徑不存在 | 顯示通用錯誤提示 |
