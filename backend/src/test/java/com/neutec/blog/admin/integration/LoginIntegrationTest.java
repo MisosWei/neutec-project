@@ -64,6 +64,13 @@ class LoginIntegrationTest {
     }
 
     @Test
+    void secondSeedAccountCanLogin() throws Exception {
+        login(post("/api/v1/auth/login"), "user@example.com", "user")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.displayName").value("User"));
+    }
+
+    @Test
     void wrongPasswordAndUnknownEmail_returnSameError() throws Exception {
         for (String email : new String[] {"admin@example.com", "nobody@example.com"}) {
             login(post("/api/v1/auth/login"), email, "wrong")
