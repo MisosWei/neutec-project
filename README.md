@@ -220,8 +220,9 @@ cp .env.example .env
 |---|---|
 | `APP_ENV` | 執行環境（`dev` / `sit` / `prod`），同時決定後端 Spring Profile 與前端打包模式 |
 | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | 資料庫名稱、帳號、密碼 |
-| `JWT_SECRET` | JWT 簽章金鑰，至少 32 bytes |
+| `JWT_SECRET` | JWT 簽章金鑰，至少 32 bytes；`prod` 不可使用範本的預設值 |
 
+- `APP_ENV` 由 `dev` / `sit` 改為 `prod` 時，須使用全新的資料庫（先執行 `podman compose down -v`，資料會一併刪除）：資料庫已含測試資料時，`prod` 會啟動失敗
 - `.env` 不進版控；未設定必要變數時，Compose 會直接報錯並停止
 
 ### 完整模式（一次啟動全部服務）
@@ -236,7 +237,7 @@ podman compose up --build -d
 | Swagger UI | http://localhost:8081/swagger-ui.html |
 | PostgreSQL | `127.0.0.1:5432` |
 
-- 啟動順序：db 健康檢查通過後啟動 backend，backend 啟動後再啟動 frontend
+- 啟動順序：db 健康檢查通過後啟動 backend，backend 健康檢查通過後再啟動 frontend
 - 停止：`podman compose down`；連同資料一併刪除：`podman compose down -v`
 - 修改程式碼後重新建置：`podman compose up --build -d --force-recreate`（podman-compose 重新建置映像檔後，需加上 `--force-recreate` 才會以新映像檔重建容器）
 
@@ -266,7 +267,11 @@ npm run dev
 
 ## 測試帳號
 
-> 待補
+| Email | 密碼 |
+|---|---|
+| `admin@example.com` | `admin` |
+
+- 僅於 `local` / `dev` / `sit` 載入；`prod` 不載入測試資料，啟動後沒有可登入的帳號
 
 ## 補充說明
 
@@ -280,11 +285,11 @@ npm run dev
   
   目前資料量小，PostgreSQL 也會選擇直接掃描全表，因此暫不建立。
 - **前端開發套件的 moderate 安全性警告**：`npm audit` 有 5 項 moderate 等級的警告，皆來自僅於開發與測試使用的套件（`@vue/test-utils` 的相依套件），不會打包進正式程式碼；唯一的修正方式是降版 `@vue/test-utils`，因此暫不處理。正式相依套件（`npm audit --omit=dev`）為 0 項。
+- **使用者被刪除後，既有 Token 在過期前仍有效**：驗證 Token 時不查詢資料庫，以維持無狀態；影響時間最長 30 分鐘。
 - **登出無法讓 Token 提前失效**：JWT 不保存在伺服器端，登出只是前端清除 Token；Token 在過期前若外洩仍可使用。以 30 分鐘的短效期降低風險，若需立即撤銷可加入 Token 黑名單（如 Redis）。
 
 ### 未來可擴充
 
 - **Refresh Token**：目前 Access Token 有效 30 分鐘，逾時需重新登入；未來可加入 Refresh Token，在使用者持續操作時自動延長登入狀態
-- **後端健康檢查**：加入 Spring Boot Actuator，以 `/actuator/health` 作為 Compose 健康檢查，frontend 等待 backend 真正就緒後才啟動
 - **列表排序**：目前固定依建立時間由新到舊；未來可開放依標題、更新時間等欄位排序
 - **E2E 測試**：目前後端以整合測試涵蓋完整流程；未來可加入 Playwright 驗證瀏覽器端的完整操作

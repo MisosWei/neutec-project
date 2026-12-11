@@ -20,7 +20,7 @@ Blog Admin System 的後端服務，提供登入驗證與文章管理的 RESTful
 | 資料存取 | Spring Data JPA（Hibernate） | Hibernate 7.4 |
 | 資料庫 | PostgreSQL | — |
 | Schema Migration | Flyway | 12.4 |
-| 安全 | Spring Security + JWT | Spring Security 7.1 |
+| 安全 | Spring Security + JWT（OAuth2 Resource Server） | Spring Security 7.1 |
 | JSON | Jackson | 3.1 |
 | API 文件 | springdoc-openapi（Swagger UI） | 3.2.0 |
 | 物件轉換 | MapStruct | 1.6.3 |
@@ -96,16 +96,17 @@ com.neutec.blog.admin
 │   └── tag/         Tag
 ├── dto/
 │   ├── common/      PageResponse
-│   ├── auth/        LoginRequest、LoginResponse
+│   ├── auth/        LoginRequest、LoginResponse、LoginUser
 │   ├── article/     ArticleCreateRequest、ArticleUpdateRequest、ArticleResponse、ArticleSearchRequest
 │   └── tag/         TagResponse
 ├── mapper/
+│   ├── user/        UserMapper
 │   └── article/     ArticleMapper（Entity ↔ DTO）
 ├── exception/       GlobalExceptionHandler、BusinessException、ErrorCode、FieldErrorItem
-├── security/        SecurityConfig、SecurityAuditorAware、JwtTokenProvider、JwtAuthenticationFilter、
-│                    驗證失敗（401）與權限不足（403）處理器
+├── security/        SecurityConfig、SecurityErrorHandler（401 / 403 回應）、SecurityAuditorAware、
+│                    JwtTokenService（簽發 Token）、JwtExpiryValidator（檢查過期）
 ├── filter/          TraceIdFilter（請求追蹤碼）
-└── config/          JpaConfig、OpenApiConfig、AppProperties
+└── config/          JpaConfig、OpenApiConfig、JwtProperties、ProdJwtSecretCheck
 ```
 
 - `exception`、`security`、`filter`、`config` 為所有功能共用，不再依功能細分
@@ -158,7 +159,7 @@ public class JpaConfig { ... }
   - 簡單、固定條件的查詢使用**方法名稱查詢**，如 `findById`、`findByEmail`
   - 其餘查詢（尤其是條件可選、可組合的搜尋）一律使用 **Specification**，條件拆成可重用的小單元，空值條件自動忽略，方便未來擴充篩選條件
 - **N+1 查詢**：依功能實際情況評估，遇到時再選擇合適的解法（如 `@EntityGraph`、fetch join、批次載入）
-- **軟刪除不自動排除**：查詢 `users` 時必須**自行加上** `is_deleted = false` 條件（如 `findByEmailAndIsDeletedFalse`），不使用 `@SQLRestriction` 等自動過濾機制
+- **軟刪除不自動排除**：查詢 `users` 時必須**自行加上** `is_deleted = false` 條件（如 `UserRepository.findActiveByEmail`），不使用 `@SQLRestriction` 等自動過濾機制
 - **稽核欄位自動填寫**：使用 Spring Data JPA Auditing（`@CreatedBy`、`@CreatedDate`、`@LastModifiedBy`、`@LastModifiedDate`），由 `AuditorAware` 從 SecurityContext 取得目前登入的使用者 ID；無登入者時使用常數 `SYSTEM_USER_ID = 0`；已登入但無法取得數值 ID 時拋出例外，不會記為 SYSTEM
 - **樂觀鎖**：`Article` 以 `@Version` 控制版本，更新時版本不符則回傳 409
 - **API 文件命名**：每個 Controller 明確標註 `@Tag`，每支 API 明確指定 `@Operation(operationId = ...)`，API 名稱不隨 Java 類別或方法名稱變動，Swagger UI 也較易閱讀
@@ -167,6 +168,19 @@ public class JpaConfig { ... }
   @Operation(operationId = "searchArticles", summary = "查詢文章列表")
   ```
 - **時間型別**：一律使用 `Instant` / `OffsetDateTime`，不使用 `LocalDateTime`；設定 `hibernate.jdbc.time_zone=UTC`，API 回傳 ISO-8601 格式（如 `2026-12-10T05:30:00Z`）
+
+---
+
+## 登入與驗證
+
+- **JWT 使用 Spring Security 內建的 OAuth2 Resource Server**：Token 的解析與驗證由框架的 Filter 負責，只需自行實作簽發（`JwtTokenService`），減少自行撰寫安全相關程式碼的風險
+- **演算法**：HS256；`sub` 為使用者 ID，`exp` 為簽發時間加上 `app.jwt.expiration`，不容許時間誤差
+- **無狀態**：停用 Session、CSRF、表單登入與 HTTP Basic；Token 由 `Authorization` header 傳送，不使用 Cookie，因此不需 CSRF 防護
+- **不需登入的路徑**：`POST /api/v1/auth/login`、`GET /actuator/health`，以及 Swagger（僅 `springdoc.api-docs.enabled=true` 時）；其他路徑一律需要登入
+- **登入 API 忽略請求帶來的 Token**：帶著過期 Token 仍可重新登入
+- **降低以回應時間探測帳號的風險**：帳號不存在時仍執行一次 BCrypt 比對
+- **金鑰檢查**：`JWT_SECRET` 未設定或不足 32 bytes 時啟動失敗；`prod` 使用範本或本機的預設金鑰時也會啟動失敗
+- **401 / 403 回應**：`SecurityErrorHandler` 將 Spring Security 的例外轉交 `GlobalExceptionHandler`，與其他錯誤使用相同格式
 
 ---
 
@@ -215,13 +229,22 @@ public class JpaConfig { ... }
 - 使用 **JaCoCo** 產生 HTML 覆蓋率報表
 - 門檻：整體 **Line Coverage ≥ 80%**，未達標則建置失敗
 - 排除 `config`、`dto`、`entity` 等不含邏輯的類別、MapStruct 自動產生的 `*MapperImpl`，以及啟動類別
-- 測試 Profile（`test`）只執行 `db/migration`，**不載入 seed**；每個測試自行準備所需資料，結果不受 seed 內容影響
+- 測試 Profile（`test`）只執行 `db/migration`，**不載入 seed**；每個測試自行準備所需資料，結果不受 seed 內容影響；`LoginIntegrationTest` 例外，用於驗證 seed 帳號可以登入
 
 ### 使用 Podman 執行 Testcontainers
 
-Testcontainers 預設尋找 Docker，改用 Podman 時需額外設定：
+執行測試需要 Docker 或 Podman，**沒有容器環境時測試會失敗**，不會自動略過。
 
-> 待補（`DOCKER_HOST` 指向 Podman socket、`TESTCONTAINERS_RYUK_DISABLED` 等設定方式）
+Testcontainers 預設尋找 Docker，改用 Podman（macOS）時需額外設定：
+
+```sh
+podman machine start
+export DOCKER_HOST="unix://$(podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}')"
+export TESTCONTAINERS_RYUK_DISABLED=true
+```
+
+- `DOCKER_HOST`：指向 Podman 的 socket
+- `TESTCONTAINERS_RYUK_DISABLED`：停用清理容器 Ryuk，Ryuk 無法在 rootless Podman 中啟動；測試正常結束時容器仍會自動移除，強制中斷時需自行以 `podman rm` 清除
 
 ---
 
@@ -251,7 +274,7 @@ Testcontainers 預設尋找 Docker，改用 Podman 時需額外設定：
 - 映像檔只指定主版本，自動取得安全性修補
 - `.dockerignore` 排除 `target`、`.idea` 等
 - 容器內的環境變數由 Compose 注入：`SPRING_PROFILES_ACTIVE`（= `APP_ENV`）、`SPRING_DATASOURCE_*`、`JWT_SECRET`
-- **健康檢查**：目前 frontend 只等待 backend 容器啟動；待加入 Spring Boot Actuator 並完成 `SecurityConfig` 後，再以 `/actuator/health` 作為健康檢查（見根目錄 README「未來可擴充」）
+- **健康檢查**：Compose 以 `GET /actuator/health` 檢查 backend，通過後才啟動 frontend；Actuator 只開放此端點
 
 ## 資料庫設計
 
@@ -367,12 +390,13 @@ src/main/resources/db/
 │   ├── V2__create_articles.sql
 │   └── V3__create_tags.sql        （含 article_tags）
 └── seed/                          ← 只有 local / dev / sit 會執行
-    ├── V1001__seed_users.sql      （測試帳號）
-    └── V1002__seed_articles.sql   （範例文章，讓分頁有資料可看）
+    ├── R__01_seed_users.sql       （測試帳號）
+    └── R__02_seed_articles.sql    （範例文章，讓分頁有資料可看）
 ```
 
 - 各 Profile 透過 `spring.flyway.locations` 決定執行範圍，`prod` 只執行 `db/migration`
-- Seed 版本號從 `1001` 開始，與結構變更的版本號分開，避免衝突
+- Seed 使用可重複執行的 migration（`R__`）：固定在所有 `V` 版本之後執行，之後新增結構變更不會有版本順序問題；SQL 須可重複執行（資料已存在時略過）
 - 已執行過的 migration **不可修改**（Flyway 會比對 checksum），結構變更一律新增檔案
+- 已載入 seed 的資料庫不可改用 `prod` 啟動：Flyway 找不到已執行過的 seed 檔案會啟動失敗，藉此防止測試帳號留在正式環境
 - Hibernate 設定 `ddl-auto=validate`，資料表只由 Flyway 管理
 - 依賴需同時加入 `spring-boot-starter-flyway`（Spring Boot 4 的 Flyway 自動設定）與 `flyway-database-postgresql`（Flyway 10 以上的 PostgreSQL 支援）
