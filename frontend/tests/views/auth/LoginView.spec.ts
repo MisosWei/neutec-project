@@ -76,7 +76,7 @@ describe('LoginView', () => {
     })
   })
 
-  it('logs in and opens the original page', async () => {
+  it('trims the email, logs in and opens the original page', async () => {
     const session = createSession()
     let body: unknown
     server.use(
@@ -87,7 +87,7 @@ describe('LoginView', () => {
       }),
     )
 
-    await submit('admin@example.com', 'admin')
+    await submit('\u3000admin@example.com\u00a0', 'admin')
     await vi.waitFor(() => expect(wrapper.find('button.is-loading').exists()).toBe(true))
 
     await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/articles?page=2'))
