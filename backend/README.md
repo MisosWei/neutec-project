@@ -88,7 +88,7 @@ com.neutec.blog.admin
 ├── repository/
 │   ├── ContainsSpecification   （共用的模糊搜尋條件）
 │   ├── user/        IUserRepository
-│   ├── article/     IArticleRepository
+│   ├── article/     IArticleRepository、ArticleSpecifications（查詢條件）
 │   └── tag/         ITagRepository
 ├── entity/
 │   ├── BaseEntity   （共用的 id 與稽核欄位）
@@ -197,6 +197,8 @@ public class JpaConfig { ... }
 ## 文章與標籤
 
 - **列表查詢**：以 `@EntityGraph` 一併取回作者，避免 N+1 查詢；不回傳內容與標籤
+- **組合查詢條件**：標題、狀態、建立日期各為一個 Specification，沒有值的條件自動忽略
+- **建立日期的時差**：API 接收年月日與時區，由後端換算為 UTC 範圍後查詢，並自動處理日光節約時間；起點為當天零點（含），終點為隔天零點（不含），不會遺漏當天最後一秒的資料
 - **模糊搜尋**：關鍵字中的 `%`、`_` 會跳脫為一般文字，避免搜尋 `%` 時列出所有資料
 - **編輯的檢查順序**：文章存在（404）→ 作者本人（403）→ 版本相同（409）
 - **編輯與刪除前先鎖定文章**：以悲觀鎖讓同一篇文章的編輯與刪除依序執行，避免同時進行時發生死結

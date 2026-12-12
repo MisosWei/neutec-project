@@ -49,10 +49,11 @@ frontend/
 │   │   └── types/                對應自動產生型別的別名（唯一引用 schema.d.ts 的地方）
 │   ├── assets/styles/            theme.css（Element Plus 主題變數與品牌色）、main.css（全域樣式）
 │   ├── components/
-│   │   ├── common/               EmptyState、ErrorState 等共用元件
-│   │   └── article/              ArticleFormDialog.vue、article-form.schema.ts（yup 驗證規則）、TagInput.vue
-│   ├── composables/              可重用邏輯，如 useArticleList（列表、搜尋、分頁狀態）
-│   ├── consts/                   常數，如 localStorage 的 key、路由路徑
+│   │   ├── common/               SideMenu.vue（側邊選單）
+│   │   └── article/              ArticleFormDialog.vue（新增 / 編輯）、article-form.schema.ts（yup 驗證規則）、
+│   │                             ArticleSearchForm.vue（篩選條件）、ArticleViewDialog.vue（檢視）、ArticleStatusTag.vue、TagInput.vue
+│   ├── composables/              可重用邏輯，如 use-article-list.ts（列表、搜尋、分頁狀態）
+│   ├── consts/                   常數，如 localStorage 的 key、路由路徑、側邊選單、Element Plus 的顯示文字
 │   ├── enums/                    列舉，如 ErrorCode（錯誤代碼）、RouteName（路由名稱）、ArticleStatus 與其中文名稱
 │   ├── router/
 │   │   ├── static-routes.ts      路由定義
@@ -69,10 +70,10 @@ frontend/
 │   │   ├── article-service.ts
 │   │   └── tag-service.ts
 │   ├── stores/                   auth.ts（Token 與登入使用者）、loading.ts（全域 loading）
-│   ├── utils/                    logger.ts、datetime.ts、safe-redirect.ts
+│   ├── utils/                    logger.ts、datetime.ts、form-field.ts、safe-redirect.ts
 │   ├── views/
-│   │   ├── AdminLayout.vue       登入後的版面（頁首、登出），作為父路由元件
-│   │   ├── auth/                 LoginView.vue、login-form.schema.ts（yup 驗證規則）
+│   │   ├── AdminLayout.vue       登入後的版面（頁首、側邊選單），作為父路由元件
+│   │   ├── auth/                 LoginView.vue
 │   │   ├── article/              ArticleListView.vue
 │   │   └── error/                NotFoundView.vue
 │   ├── App.vue
@@ -161,24 +162,38 @@ frontend/
 - 登入失敗時於表單上方顯示「帳號或密碼錯誤」，直到下次送出
 - 登入後回到原本要前往的頁面；`redirect` 參數只接受站內路徑，避免被用來導向外部網站
 
+### 登入後的版面
+
+- 上方為頁首（系統名稱、使用者名稱、登出），左側為側邊選單，選單項目定義於 `consts/menu.ts`
+- 手機寬度時側邊選單收合，由頁首的按鈕開啟
+
 ### 文章列表頁
 
 - 顯示標題、作者、建立時間、發佈狀態
 - 以 `author.id` 與目前登入者比對，**非作者本人的文章隱藏編輯、刪除按鈕**（後端仍會再次檢查權限）
-- 搜尋關鍵字與頁碼**同步至網址**（如 `/articles?keyword=vue&page=2`），重新整理或返回上一頁時狀態不會消失
+- 每頁筆數可選 10、20、50，預設 10；變更後從第一頁開始
+- 篩選條件、頁碼與每頁筆數**同步至網址**（如 `/articles?keyword=vue&page=2&size=20`，預設值省略），重新整理或返回上一頁時狀態不會消失
 - 刪除前顯示確認對話框
-- 統一處理 loading、錯誤（附重試按鈕）、空資料三種狀態
+- 可依標題、狀態、建立日期篩選；按 Enter 或搜尋按鈕才執行，並從第一頁開始，「清除」會移除所有條件
+- 建立日期只傳年月日，並附上瀏覽器的時區，由後端換算時差
+- 點選標題開啟檢視視窗，可閱讀所有文章的內容
+- 查詢中顯示 loading；查詢失敗顯示「文章載入失敗」，沒有資料顯示「找不到符合的文章」
+- 只採用最後一次查詢的結果，避免較慢的舊查詢覆蓋新結果
+- 目前頁碼沒有資料時（如刪除該頁最後一篇），自動前往最後一頁
 
 ### 新增 / 編輯文章 Dialog
 
-- 新增與編輯共用 `ArticleFormDialog`，以 `mode: 'create' | 'edit'` 區分
+- 新增與編輯共用 `ArticleFormDialog`，以 `articleId` 是否為 `null` 區分
 - 欄位與驗證規則依 [API.md — 欄位驗證規則](../API.md#欄位驗證規則)：標題、內容、標籤（自由輸入，並提示既有標籤）、發佈狀態（草稿 / 已發佈）
 - **編輯時重新查詢文章**：列表不含內容與 `version`，開啟 Dialog 時呼叫 `GET /articles/{id}` 取得完整資料後帶入表單，查詢期間顯示 loading
-- 送出時一併帶上 `version`；收到 409 時提示「文章已被其他人修改」，讓使用者選擇重新載入
+- 送出時一併帶上 `version`；收到 409 時提示「文章已被其他人修改」，讓使用者選擇載入最新內容，或返回複製目前輸入的內容
+- 標籤輸入：按 Enter 加入輸入的文字，或以方向鍵、滑鼠選擇建議；不會自動選取第一個建議，避免加入錯誤的標籤
 - 輸入的標籤與既有標籤只有大小寫不同時，於加入當下換成既有標籤的寫法
 - 後端回傳的欄位錯誤顯示於對應欄位
 - 表單有修改時，關閉 Dialog 前詢問「確定放棄修改嗎？」
-- 儲存成功後關閉 Dialog、重新查詢目前頁面並顯示成功提示
+- 編輯時於表單上方顯示作者與建立時間（唯讀）
+- 標題與內容顯示目前字數；超過上限時顯示錯誤，不截斷輸入，避免貼上長文時內容遺失
+- 儲存成功後關閉 Dialog 並顯示成功提示；新增後回到沒有篩選的第一頁，編輯後留在目前頁面
 
 ### 時間顯示
 
@@ -221,7 +236,8 @@ npm run gen:api
   - `TOKEN_EXPIRED` → 清除登入狀態，導回登入頁並提示「登入已逾時，請重新登入」
   - `UNAUTHENTICATED` → 清除登入狀態，導回登入頁
   - `VALIDATION_FAILED` → 交由表單將 `errors` 顯示於對應欄位
-  - `ARTICLE_FORBIDDEN`、`ARTICLE_NOT_FOUND`、`ARTICLE_VERSION_CONFLICT` → 顯示對應提示
+  - `ARTICLE_VERSION_CONFLICT` → 交由表單處理
+  - `ARTICLE_FORBIDDEN`、`ARTICLE_NOT_FOUND` → 顯示對應提示
   - `INTERNAL_ERROR` 與其他 → 顯示通用錯誤提示，500 時一併顯示 `traceId`
 
 ### 登入狀態
