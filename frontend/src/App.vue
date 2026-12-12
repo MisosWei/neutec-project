@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import zhTw from 'element-plus/es/locale/lang/zh-tw'
-
+import { locale } from '@/consts/locale'
 import { useLoadingStore } from '@/stores/loading'
 
 const loading = useLoadingStore()
 </script>
 
 <template>
-  <el-config-provider :locale="zhTw">
+  <el-config-provider :locale="locale">
     <div v-if="loading.visible" class="page-loading" role="progressbar" aria-label="頁面載入中" />
     <router-view />
   </el-config-provider>

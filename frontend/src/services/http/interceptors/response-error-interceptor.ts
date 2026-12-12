@@ -21,6 +21,7 @@ export const responseErrorInterceptor = (error: unknown): Promise<never> => {
     // 由發出請求的頁面處理
     case ErrorCode.INVALID_CREDENTIALS:
     case ErrorCode.VALIDATION_FAILED:
+    case ErrorCode.ARTICLE_VERSION_CONFLICT:
       break
     case ErrorCode.TOKEN_EXPIRED:
     case ErrorCode.UNAUTHENTICATED:

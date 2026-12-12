@@ -1,3 +1,3 @@
 <template>
-  <el-empty description="NotFoundView" />
+  <el-empty description="找不到頁面" />
 </template>

@@ -265,6 +265,9 @@ export interface operations {
         parameters: {
             query?: {
                 keyword?: string;
+                status?: "DRAFT" | "PUBLISHED";
+                createdFrom?: string;
+                createdTo?: string;
                 page?: number;
                 size?: number;
             };

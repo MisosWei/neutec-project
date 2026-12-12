@@ -12,3 +12,38 @@ body {
   color: var(--el-text-color-primary);
   background-color: var(--el-bg-color-page);
 }
+
+/* 文章視窗：標題與按鈕區以分隔線區分 */
+.el-dialog.app-dialog {
+  padding: 0;
+}
+
+.el-dialog.app-dialog .el-dialog__header {
+  padding: 16px 52px 16px 24px;
+  margin: 0;
+  border-bottom: 1px solid var(--app-border-color);
+}
+
+.el-dialog.app-dialog .el-dialog__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.el-dialog.app-dialog .el-dialog__body {
+  padding: 20px 24px;
+}
+
+.el-dialog.app-dialog .el-dialog__footer {
+  padding: 14px 24px;
+  border-top: 1px solid var(--app-border-color);
+}
+
+/* 文章視窗：手機寬度時為全螢幕 */
+@media (width < 768px) {
+  .el-dialog.app-dialog {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    border-radius: 0;
+  }
+}
