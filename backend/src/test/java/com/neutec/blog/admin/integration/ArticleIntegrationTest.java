@@ -184,6 +184,56 @@ class ArticleIntegrationTest {
     }
 
     @Test
+    void list_canBeFilteredByStatusAndDate() throws Exception {
+        createAt("day 1", "PUBLISHED", "2026-01-01T00:00:00Z");
+        createAt("day 2", "DRAFT", "2026-01-02T00:00:00Z");
+        createAt("day 3", "PUBLISHED", "2026-01-03T00:00:00Z");
+
+        assertTitles(get(PATH).param("status", "PUBLISHED"), "day 3", "day 1");
+        assertTitles(get(PATH).param("createdFrom", "2026-01-02"), "day 3", "day 2");
+        assertTitles(get(PATH).param("createdTo", "2026-01-02"), "day 2", "day 1");
+        assertTitles(
+                get(PATH)
+                        .param("keyword", "day")
+                        .param("status", "DRAFT")
+                        .param("createdFrom", "2026-01-01")
+                        .param("createdTo", "2026-01-03"),
+                "day 2");
+    }
+
+    @Test
+    void dateFilter_coversTheWholeDayInTheGivenTimeZone() throws Exception {
+        createAt("before", "DRAFT", "2026-12-09T15:59:59.999999Z");
+        createAt("first", "DRAFT", "2026-12-09T16:00:00Z");
+        createAt("last", "DRAFT", "2026-12-10T15:59:59.999999Z");
+        createAt("after", "DRAFT", "2026-12-10T16:00:00Z");
+
+        assertTitles(
+                get(PATH)
+                        .param("createdFrom", "2026-12-10")
+                        .param("createdTo", "2026-12-10")
+                        .param("timeZone", "Asia/Taipei"),
+                "last",
+                "first");
+    }
+
+    @Test
+    void dateFilter_followsDaylightSavingTime() throws Exception {
+        createAt("before", "DRAFT", "2026-03-08T04:59:59Z");
+        createAt("first", "DRAFT", "2026-03-08T05:00:00Z");
+        createAt("last", "DRAFT", "2026-03-09T03:59:59Z");
+        createAt("after", "DRAFT", "2026-03-09T04:00:00Z");
+
+        assertTitles(
+                get(PATH)
+                        .param("createdFrom", "2026-03-08")
+                        .param("createdTo", "2026-03-08")
+                        .param("timeZone", "America/New_York"),
+                "last",
+                "first");
+    }
+
+    @Test
     void tags_areSearchableAndLimited() throws Exception {
         create(alice, "t", "[\"b_1\",\"A1\",\"c\"]");
 
@@ -272,6 +322,22 @@ class ArticleIntegrationTest {
                 .getResponse()
                 .getContentAsString();
         return JsonPath.<Number>read(response, "$.id").longValue();
+    }
+
+    private void createAt(String title, String status, String createDatetime) throws Exception {
+        long id = create(alice, title, "[]");
+        jdbcTemplate.update(
+                "UPDATE articles SET status = ?, create_datetime = CAST(? AS timestamptz) WHERE id = ?",
+                status,
+                createDatetime,
+                id);
+    }
+
+    private void assertTitles(MockHttpServletRequestBuilder request, String... titles) throws Exception {
+        as(alice, request)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].title", contains(titles)))
+                .andExpect(jsonPath("$.totalElements").value(titles.length));
     }
 
     private static MockHttpServletRequestBuilder update(long id, String title, String tags, int version) {

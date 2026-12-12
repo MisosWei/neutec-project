@@ -12,7 +12,7 @@ import com.neutec.blog.admin.entity.user.User;
 import com.neutec.blog.admin.enums.ErrorCode;
 import com.neutec.blog.admin.exception.BusinessException;
 import com.neutec.blog.admin.mapper.article.IArticleMapper;
-import com.neutec.blog.admin.repository.ContainsSpecification;
+import com.neutec.blog.admin.repository.article.ArticleSpecifications;
 import com.neutec.blog.admin.repository.article.IArticleRepository;
 import com.neutec.blog.admin.repository.user.IUserRepository;
 import com.neutec.blog.admin.service.tag.ITagService;
@@ -37,14 +37,18 @@ public class ArticleServiceImpl implements IArticleService {
     private final IArticleMapper articleMapper;
 
     /**
-     * 依標題篩選，並依建立時間由新到舊排序。
+     * 依標題、狀態與建立日期篩選，並依建立時間由新到舊排序。
      *
      * @param request 搜尋與分頁條件
      * @return 文章列表
      */
     @Override
     public PageResponseDto<ArticleListItemDto> search(ArticleSearchRequestDto request) {
-        Specification<Article> spec = ContainsSpecification.contains("title", request.getKeyword());
+        Specification<Article> spec = Specification.allOf(
+                ArticleSpecifications.titleContains(request.getKeyword()),
+                ArticleSpecifications.hasStatus(request.getStatus()),
+                ArticleSpecifications.createdFrom(request.getCreatedFrom(), request.getTimeZone()),
+                ArticleSpecifications.createdTo(request.getCreatedTo(), request.getTimeZone()));
         PageRequest pageable = PageRequest.of(request.getPage() - 1, request.getSize(), NEWEST_FIRST);
         return PageResponseDto.of(articleRepository.findAll(spec, pageable), articleMapper::toListItem);
     }

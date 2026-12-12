@@ -35,7 +35,7 @@ public class ArticleController {
     private final IArticleService articleService;
 
     /**
-     * 依標題搜尋文章，分頁回傳。
+     * 依標題、狀態與建立日期搜尋文章，分頁回傳。
      *
      * @param request 搜尋與分頁條件
      * @return 文章列表

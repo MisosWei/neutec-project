@@ -25,6 +25,9 @@ import com.neutec.blog.admin.security.SecurityConfig;
 import com.neutec.blog.admin.security.SecurityErrorHandler;
 import com.neutec.blog.admin.service.article.IArticleService;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -72,7 +75,38 @@ class ArticleControllerTest {
     void search_usesDefaults() throws Exception {
         perform(get(PATH)).andExpect(status().isOk());
 
-        verify(articleService).search(new ArticleSearchRequestDto(null, 1, 10));
+        verify(articleService).search(new ArticleSearchRequestDto(null, null, null, null, ZoneOffset.UTC, 1, 10));
+    }
+
+    @Test
+    void search_acceptsAllFilters() throws Exception {
+        perform(get(PATH)
+                        .param("keyword", "a")
+                        .param("status", "DRAFT")
+                        .param("createdFrom", "2026-12-09")
+                        .param("createdTo", "2026-12-10")
+                        .param("timeZone", "Asia/Taipei")
+                        .param("page", "2")
+                        .param("size", "20"))
+                .andExpect(status().isOk());
+
+        verify(articleService)
+                .search(new ArticleSearchRequestDto(
+                        "a",
+                        ArticleStatus.DRAFT,
+                        LocalDate.of(2026, 12, 9),
+                        LocalDate.of(2026, 12, 10),
+                        ZoneId.of("Asia/Taipei"),
+                        2,
+                        20));
+    }
+
+    @Test
+    void search_ignoresEmptyFilters() throws Exception {
+        perform(get(PATH).param("status", "").param("createdFrom", "").param("createdTo", ""))
+                .andExpect(status().isOk());
+
+        verify(articleService).search(new ArticleSearchRequestDto(null, null, null, null, ZoneOffset.UTC, 1, 10));
     }
 
     @ParameterizedTest
@@ -80,6 +114,11 @@ class ArticleControllerTest {
         "page,0,頁碼不可小於 1",
         "page,1000001,頁碼不可超過 1000000",
         "page,abc,格式不正確",
+        "status,OTHER,格式不正確",
+        "createdFrom,2026-12-10T00:00:00Z,格式不正確",
+        "createdFrom,2026-02-30,格式不正確",
+        "timeZone,Nowhere,格式不正確",
+        "createdTo,abc,格式不正確",
         "size,0,每頁筆數不可小於 1",
         "size,101,每頁筆數不可超過 100"
     })

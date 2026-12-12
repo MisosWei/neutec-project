@@ -11,7 +11,7 @@ import com.neutec.blog.admin.exception.BusinessException;
 public interface IArticleService {
 
     /**
-     * 依標題搜尋文章，由新到舊排序。
+     * 依標題、狀態與建立日期搜尋文章，由新到舊排序。
      *
      * @param request 搜尋與分頁條件
      * @return 文章列表
