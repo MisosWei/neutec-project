@@ -82,34 +82,40 @@ com.neutec.blog.admin
 │   ├── article/     ArticleController
 │   └── tag/         TagController（提供既有標籤清單，供前端輸入時選擇）
 ├── service/
-│   ├── auth/        AuthService、AuthServiceImpl
-│   ├── article/     ArticleService、ArticleServiceImpl
-│   └── tag/         TagService、TagServiceImpl
+│   ├── auth/        IAuthService、AuthServiceImpl
+│   ├── article/     IArticleService、ArticleServiceImpl
+│   └── tag/         ITagService、TagServiceImpl
 ├── repository/
-│   ├── user/        UserRepository
-│   ├── article/     ArticleRepository
-│   └── tag/         TagRepository
+│   ├── ContainsSpecification   （共用的模糊搜尋條件）
+│   ├── user/        IUserRepository
+│   ├── article/     IArticleRepository
+│   └── tag/         ITagRepository
 ├── entity/
 │   ├── BaseEntity   （共用的 id 與稽核欄位）
 │   ├── user/        User
-│   ├── article/     Article、ArticleStatus（列舉）
+│   ├── article/     Article
 │   └── tag/         Tag
 ├── dto/
-│   ├── common/      PageResponse
-│   ├── auth/        LoginRequest、LoginResponse、LoginUser
-│   ├── article/     ArticleCreateRequest、ArticleUpdateRequest、ArticleResponse、ArticleSearchRequest
-│   └── tag/         TagResponse
+│   ├── common/      PageResponseDto
+│   ├── auth/        LoginRequestDto、LoginResponseDto、LoginUserDto
+│   ├── article/     ArticleCreateRequestDto、ArticleUpdateRequestDto、ArticleSearchRequestDto、
+│   │                ArticleListItemDto、ArticleDetailDto、AuthorSummaryDto
+│   └── tag/         TagSearchRequestDto、TagItemDto
 ├── mapper/
-│   ├── user/        UserMapper
-│   └── article/     ArticleMapper（Entity ↔ DTO）
-├── exception/       GlobalExceptionHandler、BusinessException、ErrorCode、FieldErrorItem
+│   ├── user/        IUserMapper
+│   ├── article/     IArticleMapper
+│   └── tag/         ITagMapper
+├── exception/       GlobalExceptionHandler、BusinessException、FieldErrorItem
 ├── security/        SecurityConfig、SecurityErrorHandler（401 / 403 回應）、SecurityAuditorAware、
 │                    JwtTokenService（簽發 Token）、JwtExpiryValidator（檢查過期）
 ├── filter/          TraceIdFilter（請求追蹤碼）
+├── enums/           ErrorCode（錯誤代碼）、ArticleStatus（文章狀態）
+├── annotation/      CurrentUserId（注入目前登入者的 ID）
+├── util/            TextUtils（文字處理）、ValidationUtils（資料驗證的共用處理）
 └── config/          JpaConfig、OpenApiConfig、JwtProperties、ProdJwtSecretCheck
 ```
 
-- `exception`、`security`、`filter`、`config` 為所有功能共用，不再依功能細分
+- `exception`、`security`、`filter`、`enums`、`annotation`、`util`、`config` 為所有功能共用，不再依功能細分
 
 ### 啟動類別放在 `app/` 的配套設定
 
@@ -148,18 +154,20 @@ public class JpaConfig { ... }
 
 ## 程式設計規範
 
-- **Service 介面與實作分離**：每個 Service 定義 interface，實作類別以 `Impl` 結尾（如 `ArticleService` / `ArticleServiceImpl`）
+- **Service 介面與實作分離**：每個 Service 定義 interface，實作類別以 `Impl` 結尾（如 `IArticleService` / `ArticleServiceImpl`）
+- **命名規則**：所有 interface 以大寫 `I` 開頭（Service、Repository、Mapper）；`dto/` 下的類別以 `Dto` 結尾
 - **物件轉換使用 MapStruct**：編譯時期產生轉換程式碼，避免手寫轉換的重複與遺漏；於 `pom.xml` 統一設定 `-Amapstruct.defaultComponentModel=spring`，產生的 Mapper 皆為 Spring Bean，各 Mapper 不需重複指定 `componentModel`
 - **Entity 不覆寫 `equals` / `hashCode`**：使用 Java 預設的物件相等判斷
 - **Lombok 使用原則**
   - Entity 只使用 `@Getter`、`@Setter`、`@NoArgsConstructor` 等，**不使用 `@Data`**，避免 `equals` / `hashCode` / `toString` 與 JPA 延遲載入、雙向關聯產生問題
-  - DTO 使用 Java `record`，不需要 Lombok
+  - DTO 使用 `@Value`，欄位建立後不可修改；需要處理輸入值（如去除空白、預設值）時自行撰寫建構子
+  - 含有密碼、Token 等機密的欄位加上 `@ToString.Exclude`，避免寫入 log
   - 依賴注入使用建構子注入（`@RequiredArgsConstructor`）
 - **查詢實作（Spring Data JPA）**
   - 簡單、固定條件的查詢使用**方法名稱查詢**，如 `findById`、`findByEmail`
   - 其餘查詢（尤其是條件可選、可組合的搜尋）一律使用 **Specification**，條件拆成可重用的小單元，空值條件自動忽略，方便未來擴充篩選條件
 - **N+1 查詢**：依功能實際情況評估，遇到時再選擇合適的解法（如 `@EntityGraph`、fetch join、批次載入）
-- **軟刪除不自動排除**：查詢 `users` 時必須**自行加上** `is_deleted = false` 條件（如 `UserRepository.findActiveByEmail`），不使用 `@SQLRestriction` 等自動過濾機制
+- **軟刪除不自動排除**：查詢 `users` 時必須**自行加上** `is_deleted = false` 條件（如 `IUserRepository.findActiveByEmail`），不使用 `@SQLRestriction` 等自動過濾機制
 - **稽核欄位自動填寫**：使用 Spring Data JPA Auditing（`@CreatedBy`、`@CreatedDate`、`@LastModifiedBy`、`@LastModifiedDate`），由 `AuditorAware` 從 SecurityContext 取得目前登入的使用者 ID；無登入者時使用常數 `SYSTEM_USER_ID = 0`；已登入但無法取得數值 ID 時拋出例外，不會記為 SYSTEM
 - **樂觀鎖**：`Article` 以 `@Version` 控制版本，更新時版本不符則回傳 409
 - **API 文件命名**：每個 Controller 明確標註 `@Tag`，每支 API 明確指定 `@Operation(operationId = ...)`，API 名稱不隨 Java 類別或方法名稱變動，Swagger UI 也較易閱讀
@@ -179,10 +187,24 @@ public class JpaConfig { ... }
 - **不需登入的路徑**：`POST /api/v1/auth/login`、`GET /actuator/health`，以及 Swagger（僅 `springdoc.api-docs.enabled=true` 時）；其他路徑一律需要登入
 - **登入 API 忽略請求帶來的 Token**：帶著過期 Token 仍可重新登入
 - **降低以回應時間探測帳號的風險**：帳號不存在時仍執行一次 BCrypt 比對
-- **登入失敗紀錄**：寫入 WARN log，內容為來源 IP，不記錄 Email 與密碼；來源 IP 取自 nginx 設定的 `X-Forwarded-For`，nginx 以實際連線位址覆寫該 header，經由 nginx 的請求無法偽造來源 IP（直接連線至 backend 埠的請求不在此限，該埠僅供本機開發使用）。以 rootless Podman 執行時，埠轉發會遮住真實來源，記錄到的是容器的內部位址
+- **登入紀錄**：成功寫入 INFO log（使用者 ID 與來源 IP），失敗寫入 WARN log（來源 IP），不記錄 Email 與密碼；來源 IP 取自 nginx 設定的 `X-Forwarded-For`，nginx 以實際連線位址覆寫該 header，經由 nginx 的請求無法偽造來源 IP（直接連線至 backend 埠的請求不在此限，該埠僅供本機開發使用）。以 rootless Podman 執行時，埠轉發會遮住真實來源，記錄到的是容器的內部位址
 - **不區分角色**：所有登入者權限相同，文章的修改與刪除權限以「是否為作者本人」判斷
 - **金鑰檢查**：`JWT_SECRET` 未設定或不足 32 bytes 時啟動失敗；`prod` 使用範本或本機的預設金鑰時也會啟動失敗
 - **401 / 403 回應**：`SecurityErrorHandler` 將 Spring Security 的例外轉交 `GlobalExceptionHandler`，與其他錯誤使用相同格式
+
+---
+
+## 文章與標籤
+
+- **列表查詢**：以 `@EntityGraph` 一併取回作者，避免 N+1 查詢；不回傳內容與標籤
+- **模糊搜尋**：關鍵字中的 `%`、`_` 會跳脫為一般文字，避免搜尋 `%` 時列出所有資料
+- **編輯的檢查順序**：文章存在（404）→ 作者本人（403）→ 版本相同（409）
+- **編輯與刪除前先鎖定文章**：以悲觀鎖讓同一篇文章的編輯與刪除依序執行，避免同時進行時發生死結
+- **樂觀鎖**：比對請求的 `version`，防止以舊內容覆蓋他人較新的修改；悲觀鎖只處理同時送出的請求，開啟編輯畫面後過一段時間才儲存的衝突仍需以版本號判斷
+- **目前登入者**：Controller 以 `@CurrentUserId` 取得 JWT 的使用者 ID 後傳入 Service，Service 不依賴 Spring Security
+- **標籤自動建立**：以 `IN` 一次查詢所有標籤，再新增缺少的部分；新增時使用 `ON CONFLICT DO NOTHING`，其他人同時建立同名標籤時不會失敗，直接使用已建立的標籤；依名稱排序處理，避免多筆交易互相等待造成死結
+- **標籤大小寫**：保留第一次建立時的寫法，比對時不分大小寫
+- **不再使用的標籤不會刪除**：保留作為輸入建議
 
 ---
 
