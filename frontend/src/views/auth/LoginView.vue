@@ -3,13 +3,24 @@ import { toTypedSchema } from '@vee-validate/yup'
 import { useForm } from 'vee-validate'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { object, string } from 'yup'
 
 import { ErrorCode } from '@/enums/error-code'
 import { login } from '@/services/auth-service'
 import { ApiError } from '@/services/http/api-error'
 import { useAuthStore } from '@/stores/auth'
+import { validateOnBlur } from '@/utils/form-field'
 import { safeRedirect } from '@/utils/safe-redirect'
-import { loginFormSchema } from '@/views/auth/login-form.schema'
+
+// 須與 API.md「欄位驗證規則」一致
+const loginFormSchema = object({
+  email: string()
+    .trim()
+    .required('請輸入 Email')
+    .email('Email 格式不正確')
+    .max(255, 'Email 不可超過 255 字'),
+  password: string().required('請輸入密碼'),
+})
 
 const route = useRoute()
 const router = useRouter()
@@ -22,13 +33,6 @@ const { defineField, errors, handleSubmit, isSubmitting, setFieldError } = useFo
   initialValues: { email: '', password: '' },
 })
 
-// 離開欄位時驗證；欄位有錯誤時，輸入當下即重新驗證
-const validateOnBlur = (state: { errors: string[] }) => ({
-  validateOnBlur: true,
-  validateOnChange: false,
-  validateOnInput: false,
-  validateOnModelUpdate: state.errors.length > 0,
-})
 const [email, emailAttrs] = defineField('email', validateOnBlur)
 const [password, passwordAttrs] = defineField('password', validateOnBlur)
 
