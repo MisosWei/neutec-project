@@ -1,5 +1,6 @@
 package com.neutec.blog.admin.controller.auth;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -18,8 +19,11 @@ import com.neutec.blog.admin.security.SecurityConfig;
 import com.neutec.blog.admin.security.SecurityErrorHandler;
 import com.neutec.blog.admin.service.auth.AuthService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -34,6 +38,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @Import({SecurityConfig.class, SecurityErrorHandler.class})
 @EnableConfigurationProperties(JwtProperties.class)
 @ActiveProfiles("test")
+@ExtendWith(OutputCaptureExtension.class)
 class AuthControllerTest {
 
     @Autowired
@@ -43,7 +48,7 @@ class AuthControllerTest {
     private AuthService authService;
 
     @Test
-    void login_returnsToken() throws Exception {
+    void login_returnsToken_andLogsUserIdAndIp(CapturedOutput output) throws Exception {
         when(authService.login(any()))
                 .thenReturn(new LoginResponse(
                         "token", "Bearer", 1800, new LoginUser(1L, "user@example.com", "User")));
@@ -56,6 +61,8 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.user.id").value(1))
                 .andExpect(jsonPath("$.user.email").value("user@example.com"))
                 .andExpect(jsonPath("$.user.displayName").value("User"));
+
+        assertThat(output).contains("Login succeeded: userId=1 ip=127.0.0.1");
     }
 
     @Test
