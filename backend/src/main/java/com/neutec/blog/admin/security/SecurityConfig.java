@@ -41,6 +41,14 @@ public class SecurityConfig {
     private static final String HEALTH_PATH = "/actuator/health";
     private static final String[] SWAGGER_PATHS = {"/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"};
 
+    /**
+     * 設定各路徑的存取規則、JWT 驗證與錯誤處理。
+     *
+     * @param http Spring Security 的設定物件
+     * @param errorHandler 401 / 403 的處理
+     * @param apiDocsEnabled 是否啟用 Swagger
+     * @return 安全過濾鏈
+     */
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
@@ -69,16 +77,33 @@ public class SecurityConfig {
                 .build();
     }
 
+    /**
+     * 使用 BCrypt 處理密碼。
+     *
+     * @return 密碼編碼器
+     */
     @Bean
     PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    /**
+     * 以設定的金鑰簽發 JWT。
+     *
+     * @param properties JWT 設定
+     * @return JWT 編碼器
+     */
     @Bean
     JwtEncoder jwtEncoder(JwtProperties properties) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(secretKey(properties)));
     }
 
+    /**
+     * 以設定的金鑰驗證 JWT 的簽章與有效時間。
+     *
+     * @param properties JWT 設定
+     * @return JWT 解碼器
+     */
     @Bean
     JwtDecoder jwtDecoder(JwtProperties properties) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey(properties))
@@ -88,14 +113,24 @@ public class SecurityConfig {
         return decoder;
     }
 
-    /** 登入 API 忽略請求帶來的 Token。 */
+    /**
+     * 登入 API 忽略請求帶來的 Token。
+     *
+     * @return Token 的取得方式
+     */
     private static BearerTokenResolver bearerTokenResolver() {
         DefaultBearerTokenResolver resolver = new DefaultBearerTokenResolver();
         RequestMatcher loginMatcher = PathPatternRequestMatcher.pathPattern(HttpMethod.POST, LOGIN_PATH);
         return request -> loginMatcher.matches(request) ? null : resolver.resolve(request);
     }
 
+    /**
+     * 將設定的金鑰文字轉換為 HMAC-SHA256 金鑰。
+     *
+     * @param properties JWT 設定
+     * @return 簽章金鑰
+     */
     private static SecretKey secretKey(JwtProperties properties) {
-        return new SecretKeySpec(properties.secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        return new SecretKeySpec(properties.getSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }
 }

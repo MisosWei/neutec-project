@@ -6,8 +6,8 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import com.neutec.blog.admin.enums.ErrorCode;
 import com.neutec.blog.admin.exception.BusinessException;
-import com.neutec.blog.admin.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;

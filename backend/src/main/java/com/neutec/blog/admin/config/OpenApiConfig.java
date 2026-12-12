@@ -14,6 +14,11 @@ public class OpenApiConfig {
 
     private static final String BEARER_SCHEME = "bearerAuth";
 
+    /**
+     * 設定文件標題與 Bearer Token 驗證方式。
+     *
+     * @return OpenAPI 設定
+     */
     @Bean
     OpenAPI openApi() {
         return new OpenAPI()

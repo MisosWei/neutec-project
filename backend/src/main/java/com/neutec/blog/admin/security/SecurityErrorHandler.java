@@ -1,9 +1,10 @@
 package com.neutec.blog.admin.security;
 
+import com.neutec.blog.admin.enums.ErrorCode;
 import com.neutec.blog.admin.exception.BusinessException;
-import com.neutec.blog.admin.exception.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.AccessDeniedException;
@@ -29,21 +30,48 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
         this.resolver = resolver;
     }
 
+    /**
+     * 未登入或 Token 無效：回傳 401。
+     *
+     * @param request HTTP 請求
+     * @param response HTTP 回應
+     * @param ex 例外
+     */
     @Override
-    public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException ex) {
+    public void commence(@NonNull HttpServletRequest request, HttpServletResponse response, @NonNull AuthenticationException ex) {
         response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
         resolve(request, response, isExpired(ex) ? ErrorCode.TOKEN_EXPIRED : ErrorCode.UNAUTHENTICATED);
     }
 
+    /**
+     * 權限不足：回傳 403。
+     *
+     * @param request HTTP 請求
+     * @param response HTTP 回應
+     * @param ex 例外
+     */
     @Override
-    public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex) {
+    public void handle(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull AccessDeniedException ex) {
         resolve(request, response, ErrorCode.FORBIDDEN);
     }
 
+    /**
+     * 以指定的錯誤代碼產生回應。
+     *
+     * @param request HTTP 請求
+     * @param response HTTP 回應
+     * @param code 錯誤代碼
+     */
     private void resolve(HttpServletRequest request, HttpServletResponse response, ErrorCode code) {
         resolver.resolveException(request, response, null, new BusinessException(code));
     }
 
+    /**
+     * 判斷驗證失敗的原因是否為 Token 過期。
+     *
+     * @param ex 例外
+     * @return 是否過期
+     */
     private static boolean isExpired(AuthenticationException ex) {
         return ex.getCause() instanceof JwtValidationException e
                 && e.getErrors().stream()

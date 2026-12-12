@@ -1,4 +1,4 @@
-package com.neutec.blog.admin.exception;
+package com.neutec.blog.admin.util;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -12,11 +12,12 @@ import jakarta.validation.constraints.NotBlank;
 import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Set;
+import lombok.Value;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-class FieldPathTest {
+class ValidationUtilsTest {
 
     private static ValidatorFactory factory;
     private static Validator validator;
@@ -68,12 +69,25 @@ class FieldPathTest {
 
     private static <T> String singlePath(Set<ConstraintViolation<T>> violations) {
         assertThat(violations).hasSize(1);
-        return GlobalExceptionHandler.fieldPath(violations.iterator().next().getPropertyPath());
+        return ValidationUtils.toFieldPath(violations.iterator().next().getPropertyPath());
     }
 
-    record Inner(@NotBlank String name) {}
+    @Value
+    static class Inner {
+        @NotBlank
+        String name;
+    }
 
-    record Article(@NotBlank String title, List<@NotBlank String> tags, @Valid Inner inner) {}
+    @Value
+    static class Article {
+        @NotBlank
+        String title;
+
+        List<@NotBlank String> tags;
+
+        @Valid
+        Inner inner;
+    }
 
     static class Service {
         void create(@Valid Article article) {}

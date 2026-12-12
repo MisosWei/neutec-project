@@ -1,5 +1,6 @@
 package com.neutec.blog.admin.exception;
 
+import com.neutec.blog.admin.enums.ErrorCode;
 import lombok.Getter;
 
 /**

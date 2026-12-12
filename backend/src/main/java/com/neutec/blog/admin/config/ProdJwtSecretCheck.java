@@ -12,7 +12,7 @@ public class ProdJwtSecretCheck {
     private static final String DEFAULT_SECRET_MARKER = "change-me";
 
     public ProdJwtSecretCheck(JwtProperties properties) {
-        if (properties.secret().contains(DEFAULT_SECRET_MARKER)) {
+        if (properties.getSecret().contains(DEFAULT_SECRET_MARKER)) {
             throw new IllegalStateException("JWT_SECRET must not be a default secret in the prod profile");
         }
     }

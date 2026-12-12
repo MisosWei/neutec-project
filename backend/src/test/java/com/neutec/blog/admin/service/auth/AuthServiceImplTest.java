@@ -9,14 +9,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.neutec.blog.admin.dto.auth.LoginRequest;
-import com.neutec.blog.admin.dto.auth.LoginResponse;
-import com.neutec.blog.admin.dto.auth.LoginUser;
+import com.neutec.blog.admin.dto.auth.LoginRequestDto;
+import com.neutec.blog.admin.dto.auth.LoginResponseDto;
+import com.neutec.blog.admin.dto.auth.LoginUserDto;
 import com.neutec.blog.admin.entity.user.User;
+import com.neutec.blog.admin.enums.ErrorCode;
 import com.neutec.blog.admin.exception.BusinessException;
-import com.neutec.blog.admin.exception.ErrorCode;
-import com.neutec.blog.admin.mapper.user.UserMapper;
-import com.neutec.blog.admin.repository.user.UserRepository;
+import com.neutec.blog.admin.mapper.user.IUserMapper;
+import com.neutec.blog.admin.repository.user.IUserRepository;
 import com.neutec.blog.admin.security.JwtTokenService;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +32,7 @@ class AuthServiceImplTest {
     private static final String EMAIL = "user@example.com";
 
     @Mock
-    private UserRepository userRepository;
+    private IUserRepository userRepository;
 
     @Mock
     private PasswordEncoder passwordEncoder;
@@ -41,7 +41,7 @@ class AuthServiceImplTest {
     private JwtTokenService jwtTokenService;
 
     @Mock
-    private UserMapper userMapper;
+    private IUserMapper userMapper;
 
     private AuthServiceImpl authService;
 
@@ -54,16 +54,16 @@ class AuthServiceImplTest {
     @Test
     void login_returnsTokenAndUser() {
         User user = user();
-        LoginUser loginUser = new LoginUser(1L, EMAIL, "User");
+        LoginUserDto loginUser = new LoginUserDto(1L, EMAIL, "User");
         when(userRepository.findActiveByEmail(EMAIL)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("secret", "hash")).thenReturn(true);
         when(jwtTokenService.issue(any())).thenReturn("token");
         when(jwtTokenService.expiresInSeconds()).thenReturn(1800L);
         when(userMapper.toLoginUser(user)).thenReturn(loginUser);
 
-        LoginResponse response = authService.login(new LoginRequest(EMAIL, "secret"));
+        LoginResponseDto response = authService.login(new LoginRequestDto(EMAIL, "secret"));
 
-        assertThat(response).isEqualTo(new LoginResponse("token", "Bearer", 1800, loginUser));
+        assertThat(response).isEqualTo(new LoginResponseDto("token", "Bearer", 1800, loginUser));
     }
 
     @Test
@@ -84,7 +84,7 @@ class AuthServiceImplTest {
     }
 
     private void assertInvalidCredentials(String password) {
-        assertThatThrownBy(() -> authService.login(new LoginRequest(EMAIL, password)))
+        assertThatThrownBy(() -> authService.login(new LoginRequestDto(EMAIL, password)))
                 .isInstanceOfSatisfying(
                         BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS));

@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.HexFormat;
 import java.util.concurrent.ThreadLocalRandom;
+
+import org.jspecify.annotations.NonNull;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -25,8 +27,17 @@ public class TraceIdFilter extends OncePerRequestFilter {
     public static final String HEADER = "X-Trace-Id";
     public static final String MDC_KEY = "traceId";
 
+    /**
+     * 產生追蹤碼並執行後續的 Filter，結束後自 MDC 移除。
+     *
+     * @param request HTTP 請求
+     * @param response HTTP 回應
+     * @param chain 後續的 Filter
+     * @throws ServletException 後續處理失敗
+     * @throws IOException 讀寫失敗
+     */
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+    protected void doFilterInternal(@NonNull HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String traceId = generate();
         MDC.put(MDC_KEY, traceId);
@@ -38,7 +49,11 @@ public class TraceIdFilter extends OncePerRequestFilter {
         }
     }
 
-    /** 16 碼十六進位字串。 */
+    /**
+     * 16 碼十六進位字串。
+     *
+     * @return 追蹤碼
+     */
     static String generate() {
         return HexFormat.of().toHexDigits(ThreadLocalRandom.current().nextLong());
     }

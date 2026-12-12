@@ -14,6 +14,11 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 @ConfigurationPropertiesScan(basePackages = "com.neutec.blog.admin.config")
 public class BlogAdminApplication {
 
+    /**
+     * 啟動後端服務。
+     *
+     * @param args 啟動參數
+     */
     public static void main(String[] args) {
         SpringApplication.run(BlogAdminApplication.class, args);
     }

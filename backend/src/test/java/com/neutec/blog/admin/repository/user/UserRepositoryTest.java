@@ -22,7 +22,7 @@ import org.springframework.test.context.ContextConfiguration;
 class UserRepositoryTest {
 
     @Autowired
-    private UserRepository userRepository;
+    private IUserRepository userRepository;
 
     @Test
     void save_fillsIdAndAuditColumns() {

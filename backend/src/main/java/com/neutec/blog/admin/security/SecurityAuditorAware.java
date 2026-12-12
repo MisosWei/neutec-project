@@ -1,6 +1,7 @@
 package com.neutec.blog.admin.security;
 
 import java.util.Optional;
+import org.jspecify.annotations.NonNull;
 import org.springframework.data.domain.AuditorAware;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -19,8 +20,14 @@ public class SecurityAuditorAware implements AuditorAware<Long> {
     /** 系統操作（migration、seed、未登入的流程）使用的使用者 ID。 */
     public static final long SYSTEM_USER_ID = 0L;
 
+    /**
+     * 取得目前操作者的使用者 ID。
+     *
+     * @return 使用者 ID；未登入時為 {@link #SYSTEM_USER_ID}
+     * @throws IllegalStateException 已登入但名稱不是數值
+     */
     @Override
-    public Optional<Long> getCurrentAuditor() {
+    public @NonNull Optional<Long> getCurrentAuditor() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null
                 || !authentication.isAuthenticated()

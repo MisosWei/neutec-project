@@ -1,4 +1,4 @@
-package com.neutec.blog.admin.exception;
+package com.neutec.blog.admin.enums;
 
 import lombok.Getter;
 import org.springframework.http.HttpStatus;

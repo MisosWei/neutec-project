@@ -11,13 +11,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.neutec.blog.admin.app.BlogAdminApplication;
 import com.neutec.blog.admin.config.JwtProperties;
-import com.neutec.blog.admin.dto.auth.LoginResponse;
-import com.neutec.blog.admin.dto.auth.LoginUser;
+import com.neutec.blog.admin.dto.auth.LoginResponseDto;
+import com.neutec.blog.admin.dto.auth.LoginUserDto;
+import com.neutec.blog.admin.enums.ErrorCode;
 import com.neutec.blog.admin.exception.BusinessException;
-import com.neutec.blog.admin.exception.ErrorCode;
 import com.neutec.blog.admin.security.SecurityConfig;
 import com.neutec.blog.admin.security.SecurityErrorHandler;
-import com.neutec.blog.admin.service.auth.AuthService;
+import com.neutec.blog.admin.service.auth.IAuthService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,13 +45,13 @@ class AuthControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private AuthService authService;
+    private IAuthService authService;
 
     @Test
     void login_returnsToken_andLogsUserIdAndIp(CapturedOutput output) throws Exception {
         when(authService.login(any()))
-                .thenReturn(new LoginResponse(
-                        "token", "Bearer", 1800, new LoginUser(1L, "user@example.com", "User")));
+                .thenReturn(new LoginResponseDto(
+                        "token", "Bearer", 1800, new LoginUserDto(1L, "user@example.com", "User")));
 
         login("{\"email\":\"user@example.com\",\"password\":\"secret\"}")
                 .andExpect(status().isOk())

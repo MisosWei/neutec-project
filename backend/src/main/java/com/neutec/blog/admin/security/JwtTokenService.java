@@ -18,20 +18,29 @@ public class JwtTokenService {
     private final JwtEncoder jwtEncoder;
     private final JwtProperties properties;
 
-    /** 簽發以使用者 ID 為 {@code sub} 的 JWT。 */
+    /**
+     * 簽發以使用者 ID 為 {@code sub} 的 JWT。
+     *
+     * @param userId 使用者 ID
+     * @return JWT 字串
+     */
     public String issue(Long userId) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(String.valueOf(userId))
                 .issuedAt(now)
-                .expiresAt(now.plus(properties.expiration()))
+                .expiresAt(now.plus(properties.getExpiration()))
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
 
-    /** Token 有效秒數。 */
+    /**
+     * Token 有效秒數。
+     *
+     * @return 秒數
+     */
     public long expiresInSeconds() {
-        return properties.expiration().toSeconds();
+        return properties.getExpiration().toSeconds();
     }
 }

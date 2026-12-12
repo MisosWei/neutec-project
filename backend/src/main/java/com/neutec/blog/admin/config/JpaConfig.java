@@ -20,6 +20,11 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @EnableJpaAuditing(auditorAwareRef = "securityAuditorAware", dateTimeProviderRef = "auditingDateTimeProvider")
 public class JpaConfig {
 
+    /**
+     * 提供稽核欄位的時間。
+     *
+     * @return 目前時間（UTC）
+     */
     @Bean
     DateTimeProvider auditingDateTimeProvider() {
         return () -> Optional.of(Instant.now());

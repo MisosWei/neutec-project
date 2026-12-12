@@ -12,8 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.neutec.blog.admin.app.BlogAdminApplication;
 import com.jayway.jsonpath.JsonPath;
+import com.neutec.blog.admin.app.BlogAdminApplication;
+import com.neutec.blog.admin.enums.ErrorCode;
 import com.neutec.blog.admin.filter.TraceIdFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -23,6 +24,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.util.List;
+import lombok.Value;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -223,11 +225,19 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().string("partial"));
     }
 
-    record TestBody(
-            @NotBlank(message = "{article.title.notBlank}") String title,
-            List<@NotBlank(message = "{article.tag.notBlank}") @Size(max = 50) String> tags) {}
+    @Value
+    static class TestBody {
+        @NotBlank(message = "{article.title.notBlank}")
+        String title;
 
-    record TestQuery(@Min(value = 1, message = "{query.page.min}") Integer page) {}
+        List<@NotBlank(message = "{article.tag.notBlank}") @Size(max = 50) String> tags;
+    }
+
+    @Value
+    static class TestQuery {
+        @Min(value = 1, message = "{query.page.min}")
+        Integer page;
+    }
 
     /** 沒有對應 Converter 的參數型別。 */
     static final class NoConverter {
