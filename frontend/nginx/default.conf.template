@@ -31,5 +31,7 @@ server {
     location / {
         try_files $uri $uri/ /index.html;
         add_header Cache-Control "no-cache";
+        # 只允許載入與連線至本站資源
+        add_header Content-Security-Policy "default-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'";
     }
 }
