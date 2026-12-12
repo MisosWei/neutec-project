@@ -64,6 +64,19 @@ class LoginIntegrationTest {
     }
 
     @Test
+    void seedArticlesBelongToBothAccounts() throws Exception {
+        String token = token(Instant.now(), Instant.now().plusSeconds(60));
+
+        mockMvc.perform(get("/api/v1/articles").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(15))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.items[0].title").value("在家手沖咖啡的第一步"))
+                .andExpect(jsonPath("$.items[0].author.displayName").value("Admin"))
+                .andExpect(jsonPath("$.items[2].author.displayName").value("User"));
+    }
+
+    @Test
     void secondSeedAccountCanLogin() throws Exception {
         login(post("/api/v1/auth/login"), "user@example.com", "user")
                 .andExpect(status().isOk())
