@@ -26,9 +26,11 @@ html:root {
 
   --el-text-color-primary: #0c0c0d;
   --el-text-color-regular: #3d4650;
-  --el-bg-color-page: #f7fafc;
+  --el-bg-color-page: #eef2f6;
   --el-border-radius-base: 6px;
   --el-font-family: -apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+
+  --app-border-color: #d5dee7;
 
   /* 品牌色 */
   --app-brand-line: linear-gradient(90deg, #8fe9ff, #2f7df0);

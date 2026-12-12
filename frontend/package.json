@@ -23,6 +23,7 @@
     "gen:api": "openapi-typescript http://localhost:8081/v3/api-docs -o src/api/schema.d.ts"
   },
   "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
     "@vee-validate/yup": "^4.15.1",
     "axios": "^1.22.0",
     "dayjs": "^1.11.23",

@@ -22,7 +22,12 @@ describe('AdminLayout', () => {
     const wrapper = mount(AdminLayout, { global: { plugins: [pinia, router] } })
     expect(wrapper.text()).toContain('Admin')
 
-    await wrapper.get('button').trigger('click')
+    const menu = wrapper.get('.admin-layout__sidebar .el-menu-item')
+    expect(menu.text()).toBe('文章管理')
+    expect(menu.classes()).toContain('is-active')
+
+    const logout = wrapper.findAll('button').find((button) => button.text() === '登出')
+    await logout!.trigger('click')
     await flushPromises()
 
     expect(auth.isLoggedIn).toBe(false)
