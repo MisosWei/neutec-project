@@ -24,7 +24,22 @@
 - **不寫與其他做法的比較**：不寫「而非…」、「取代…」、「官方建議…」
 - **不寫選擇理由與背景**：不寫「避免…」、「因為…」、「因此需…」；設計理由記錄於 README
 - **使用限制可以保留**，但只寫規則本身，例如「須與 check 的 excludes 一致」、「Lombok 須排在 MapStruct 之前」
-- 不為顯而易見的程式碼加註解；TODO 只列出待實作的項目
+- **Java 的所有方法都要寫 Javadoc**，不論存取範圍（`public`、`protected`、`private`），包含 interface 與覆寫的方法；建構子、測試方法不在此限
+  - 使用多行格式，依序列出說明、`@param`、`@return`、`@throws`；沒有的項目省略
+
+  ```java
+  /**
+   * 編輯文章；僅限作者本人，且版本須與目前相同。
+   *
+   * @param id 文章 ID
+   * @param request 修改後的內容與版本號
+   * @param userId 目前登入者的使用者 ID
+   * @return 更新後的文章
+   * @throws BusinessException 文章不存在、不是作者本人，或版本不同
+   */
+  ArticleDetailDto update(long id, ArticleUpdateRequestDto request, long userId);
+  ```
+- TODO 只列出待實作的項目
 
 ---
 
