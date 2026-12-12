@@ -140,9 +140,15 @@
 | 參數 | 型別 | 預設 | 規則 |
 |---|---|---|---|
 | `keyword` | string | 空 | 去除頭尾空白，最多 100 字；空字串視為不篩選；依標題模糊搜尋，不分大小寫；`%`、`_` 視為一般文字 |
+| `status` | string | 空 | `DRAFT` / `PUBLISHED`；空值不篩選 |
+| `createdFrom` | string | 空 | 建立日期的起始日（含），`YYYY-MM-DD`；空值不限制 |
+| `createdTo` | string | 空 | 建立日期的結束日（含），`YYYY-MM-DD`；空值不限制 |
+| `timeZone` | string | `UTC` | 建立日期所屬的時區，IANA 時區名稱，如 `Asia/Taipei` |
 | `page` | number | `1` | 1 ~ 1,000,000 |
 | `size` | number | `10` | 1 ~ 100 |
 
+- 多個條件同時符合才會列出
+- **建立日期依 `timeZone` 換算**：前端傳入使用者的時區，後端換算為 UTC 後查詢。如 `createdFrom=2026-12-10&createdTo=2026-12-10&timeZone=Asia/Taipei` 查詢台灣時間 12/10 整天，即 UTC 12/09 16:00 至 12/10 16:00
 - **排序固定**：`createDatetime` 由新到舊；時間相同時依 `id` 由大到小，確保換頁時順序穩定
 - 列出所有使用者的文章（含草稿）
 
