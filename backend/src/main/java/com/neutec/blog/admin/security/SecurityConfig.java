@@ -4,6 +4,7 @@ import com.neutec.blog.admin.config.JwtProperties;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import jakarta.servlet.DispatcherType;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,18 +27,21 @@ import org.springframework.security.oauth2.server.resource.web.BearerTokenResolv
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
  * 安全設定：無狀態的 JWT 驗證。
  *
- * <p>不需登入的路徑：登入 API、健康檢查、Swagger（僅在啟用時）；其他路徑皆需登入。
+ * <p>不需登入的路徑：登入、換發與登出 API、健康檢查、Swagger（僅在啟用時）；其他路徑皆需登入。
  */
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 public class SecurityConfig {
 
-    private static final String LOGIN_PATH = "/api/v1/auth/login";
+    private static final String[] PUBLIC_AUTH_PATHS = {
+        "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout"
+    };
     private static final String HEALTH_PATH = "/actuator/health";
     private static final String[] SWAGGER_PATHS = {"/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"};
 
@@ -61,7 +65,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> {
                     requests.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
-                    requests.requestMatchers(HttpMethod.POST, LOGIN_PATH).permitAll();
+                    requests.requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS).permitAll();
                     requests.requestMatchers(HttpMethod.GET, HEALTH_PATH).permitAll();
                     if (apiDocsEnabled) {
                         requests.requestMatchers(HttpMethod.GET, SWAGGER_PATHS).permitAll();
@@ -114,14 +118,16 @@ public class SecurityConfig {
     }
 
     /**
-     * 登入 API 忽略請求帶來的 Token。
+     * 登入、換發與登出 API 忽略請求帶來的 Access Token。
      *
      * @return Token 的取得方式
      */
     private static BearerTokenResolver bearerTokenResolver() {
         DefaultBearerTokenResolver resolver = new DefaultBearerTokenResolver();
-        RequestMatcher loginMatcher = PathPatternRequestMatcher.pathPattern(HttpMethod.POST, LOGIN_PATH);
-        return request -> loginMatcher.matches(request) ? null : resolver.resolve(request);
+        RequestMatcher authMatcher = new OrRequestMatcher(Arrays.stream(PUBLIC_AUTH_PATHS)
+                .<RequestMatcher>map(path -> PathPatternRequestMatcher.pathPattern(HttpMethod.POST, path))
+                .toList());
+        return request -> authMatcher.matches(request) ? null : resolver.resolve(request);
     }
 
     /**

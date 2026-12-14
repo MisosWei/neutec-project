@@ -6,18 +6,24 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.neutec.blog.admin.app.BlogAdminApplication;
 import com.neutec.blog.admin.config.JwtProperties;
+import com.neutec.blog.admin.config.RefreshTokenProperties;
+import com.neutec.blog.admin.dto.auth.AuthResultDto;
 import com.neutec.blog.admin.dto.auth.LoginResponseDto;
 import com.neutec.blog.admin.dto.auth.LoginUserDto;
+import com.neutec.blog.admin.dto.auth.RefreshTokenDto;
 import com.neutec.blog.admin.enums.ErrorCode;
 import com.neutec.blog.admin.exception.BusinessException;
+import com.neutec.blog.admin.security.RefreshTokenCookie;
 import com.neutec.blog.admin.security.SecurityConfig;
 import com.neutec.blog.admin.security.SecurityErrorHandler;
 import com.neutec.blog.admin.service.auth.IAuthService;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,8 +41,8 @@ import org.springframework.test.web.servlet.ResultActions;
 
 @WebMvcTest(AuthController.class)
 @ContextConfiguration(classes = BlogAdminApplication.class)
-@Import({SecurityConfig.class, SecurityErrorHandler.class})
-@EnableConfigurationProperties(JwtProperties.class)
+@Import({SecurityConfig.class, SecurityErrorHandler.class, RefreshTokenCookie.class})
+@EnableConfigurationProperties({JwtProperties.class, RefreshTokenProperties.class})
 @ActiveProfiles("test")
 @ExtendWith(OutputCaptureExtension.class)
 class AuthControllerTest {
@@ -49,12 +55,16 @@ class AuthControllerTest {
 
     @Test
     void login_returnsToken_andLogsUserIdAndIp(CapturedOutput output) throws Exception {
-        when(authService.login(any()))
-                .thenReturn(new LoginResponseDto(
-                        "token", "Bearer", 1800, new LoginUserDto(1L, "user@example.com", "User")));
+        when(authService.login(any(), any()))
+                .thenReturn(new AuthResultDto(
+                        new LoginResponseDto(
+                                "token", "Bearer", 1800, new LoginUserDto(1L, "user@example.com", "User")),
+                        new RefreshTokenDto(1, "refresh", Instant.now().plusSeconds(60))));
 
         login("{\"email\":\"user@example.com\",\"password\":\"secret\"}")
                 .andExpect(status().isOk())
+                .andExpect(cookie().value("refresh_token", "refresh"))
+                .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andExpect(jsonPath("$.accessToken").value("token"))
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.expiresIn").value(1800))
@@ -67,7 +77,7 @@ class AuthControllerTest {
 
     @Test
     void login_returnsInvalidCredentials() throws Exception {
-        when(authService.login(any())).thenThrow(new BusinessException(ErrorCode.INVALID_CREDENTIALS));
+        when(authService.login(any(), any())).thenThrow(new BusinessException(ErrorCode.INVALID_CREDENTIALS));
 
         login("{\"email\":\"user@example.com\",\"password\":\"wrong\"}")
                 .andExpect(status().isUnauthorized())

@@ -7,17 +7,21 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.neutec.blog.admin.dto.auth.AuthResultDto;
 import com.neutec.blog.admin.dto.auth.LoginRequestDto;
 import com.neutec.blog.admin.dto.auth.LoginResponseDto;
 import com.neutec.blog.admin.dto.auth.LoginUserDto;
+import com.neutec.blog.admin.dto.auth.RefreshTokenDto;
 import com.neutec.blog.admin.entity.user.User;
 import com.neutec.blog.admin.enums.ErrorCode;
 import com.neutec.blog.admin.exception.BusinessException;
 import com.neutec.blog.admin.mapper.user.IUserMapper;
 import com.neutec.blog.admin.repository.user.IUserRepository;
 import com.neutec.blog.admin.security.JwtTokenService;
+import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceImplTest {
@@ -41,6 +46,9 @@ class AuthServiceImplTest {
     private JwtTokenService jwtTokenService;
 
     @Mock
+    private IRefreshTokenService refreshTokenService;
+
+    @Mock
     private IUserMapper userMapper;
 
     private AuthServiceImpl authService;
@@ -48,22 +56,28 @@ class AuthServiceImplTest {
     @BeforeEach
     void setUp() {
         when(passwordEncoder.encode(anyString())).thenReturn("dummy-hash");
-        authService = new AuthServiceImpl(userRepository, passwordEncoder, jwtTokenService, userMapper);
+        authService = new AuthServiceImpl(
+                userRepository, passwordEncoder, jwtTokenService, refreshTokenService, userMapper);
     }
 
     @Test
     void login_returnsTokenAndUser() {
         User user = user();
         LoginUserDto loginUser = new LoginUserDto(1L, EMAIL, "User");
+        RefreshTokenDto refreshToken = new RefreshTokenDto(1, "refresh", Instant.EPOCH);
         when(userRepository.findActiveByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(refreshTokenService.issue(1)).thenReturn(refreshToken);
         when(passwordEncoder.matches("secret", "hash")).thenReturn(true);
         when(jwtTokenService.issue(any())).thenReturn("token");
         when(jwtTokenService.expiresInSeconds()).thenReturn(1800L);
         when(userMapper.toLoginUser(user)).thenReturn(loginUser);
 
-        LoginResponseDto response = authService.login(new LoginRequestDto(EMAIL, "secret"));
+        AuthResultDto result = authService.login(new LoginRequestDto(EMAIL, "secret"), "previous");
 
-        assertThat(response).isEqualTo(new LoginResponseDto("token", "Bearer", 1800, loginUser));
+        assertThat(result)
+                .isEqualTo(new AuthResultDto(
+                        new LoginResponseDto("token", "Bearer", 1800, loginUser), refreshToken));
+        verify(refreshTokenService).revoke("previous");
     }
 
     @Test
@@ -84,15 +98,17 @@ class AuthServiceImplTest {
     }
 
     private void assertInvalidCredentials(String password) {
-        assertThatThrownBy(() -> authService.login(new LoginRequestDto(EMAIL, password)))
+        assertThatThrownBy(() -> authService.login(new LoginRequestDto(EMAIL, password), "previous"))
                 .isInstanceOfSatisfying(
                         BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS));
         verify(jwtTokenService, never()).issue(any());
+        verifyNoInteractions(refreshTokenService);
     }
 
     private static User user() {
         User user = new User();
+        ReflectionTestUtils.setField(user, "id", 1L);
         user.setEmail(EMAIL);
         user.setPasswordHash("hash");
         return user;

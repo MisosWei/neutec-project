@@ -12,3 +12,8 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+app:
+  refresh-token:
+    # cookie 只透過 HTTPS 傳送
+    cookie-secure: true

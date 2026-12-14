@@ -53,3 +53,11 @@ app:
     expiration: 30m
     # JWT 簽章金鑰，由環境變數 JWT_SECRET 注入
     secret: ${JWT_SECRET}
+
+  refresh-token:
+    # 從登入起算的有效時間，換發時不延長
+    expiration: 9h
+    # Token 使用後仍可再次換發的時間
+    reuse-grace: 10s
+    # cookie 是否只透過 HTTPS 傳送
+    cookie-secure: false

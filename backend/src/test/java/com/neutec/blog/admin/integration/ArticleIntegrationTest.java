@@ -64,7 +64,7 @@ class ArticleIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        jdbcTemplate.execute("TRUNCATE article_tags, articles, tags, users");
+        jdbcTemplate.execute("TRUNCATE article_tags, articles, tags, refresh_tokens, users");
         aliceId = createUser("Alice");
         alice = "Bearer " + jwtTokenService.issue(aliceId);
         bob = "Bearer " + jwtTokenService.issue(createUser("Bob"));

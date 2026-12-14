@@ -16,4 +16,12 @@ public interface IUserRepository extends JpaRepository<User, Long> {
      */
     @Query("select u from User u where lower(u.email) = lower(:email) and u.deleted = false")
     Optional<User> findActiveByEmail(@Param("email") String email);
+
+    /**
+     * 以 ID 查詢未刪除的使用者。
+     *
+     * @param id 使用者 ID
+     * @return 使用者；不存在或已刪除時為空
+     */
+    Optional<User> findByIdAndDeletedFalse(long id);
 }
