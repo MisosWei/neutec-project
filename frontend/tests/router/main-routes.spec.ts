@@ -4,10 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, type Router } from 'vue-router'
 
 import { STORAGE_KEYS } from '@/consts/storage-keys'
-import { ErrorCode } from '@/enums/error-code'
-import { createAppRouter } from '@/router/main-routes'
-import { setupSession } from '@/router/session'
-import { notifySessionInvalid } from '@/services/http/session-invalid'
+import { createAppRouter, followSession } from '@/router/main-routes'
 import { useAuthStore } from '@/stores/auth'
 import { useLoadingStore } from '@/stores/loading'
 
@@ -55,7 +52,7 @@ describe('router', () => {
 
   describe('session changes', () => {
     beforeEach(async () => {
-      setupSession(router)
+      followSession(router)
       useAuthStore().setSession(createSession())
       await router.push('/articles?page=2')
     })
@@ -78,24 +75,12 @@ describe('router', () => {
       expect(router.currentRoute.value.fullPath).toBe('/articles?page=2')
     })
 
-    it('adopts a newer session from another tab instead of clearing it', async () => {
-      localStorage.setItem(STORAGE_KEYS.AUTH, JSON.stringify(createSession('new-token')))
-
-      notifySessionInvalid(ErrorCode.TOKEN_EXPIRED)
+    it('returns to login and remembers the path when the session ends', async () => {
+      useAuthStore().clearSession()
       await flushPromises()
 
-      expect(useAuthStore().token).toBe('new-token')
-      expect(localStorage.getItem(STORAGE_KEYS.AUTH)).toContain('new-token')
-      expect(router.currentRoute.value.fullPath).toBe('/articles?page=2')
-    })
-
-    it('returns to login when the api reports an invalid session', async () => {
-      notifySessionInvalid(ErrorCode.TOKEN_EXPIRED)
-      await flushPromises()
-
-      expect(useAuthStore().isLoggedIn).toBe(false)
+      expect(router.currentRoute.value.name).toBe('login')
       expect(router.currentRoute.value.query.redirect).toBe('/articles?page=2')
-      expect(document.body.textContent).toContain('登入已逾時，請重新登入')
     })
   })
 })

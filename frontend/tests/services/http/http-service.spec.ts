@@ -1,11 +1,11 @@
 import { http as mock, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
+import { STORAGE_KEYS } from '@/consts/storage-keys'
 import { ApiError } from '@/services/http/api-error'
 import { http } from '@/services/http/http-service'
-import { onSessionInvalid } from '@/services/http/session-invalid'
 import { useAuthStore } from '@/stores/auth'
 
 import { createSession } from '../../support/auth'
@@ -24,15 +24,11 @@ const getError = async (): Promise<ApiError> => {
 }
 
 describe('http service', () => {
-  const sessionInvalid = vi.fn()
-
   beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
   beforeEach(() => {
     localStorage.clear()
     document.body.innerHTML = ''
     setActivePinia(createPinia())
-    sessionInvalid.mockReset()
-    onSessionInvalid(sessionInvalid)
   })
   afterEach(() => server.resetHandlers())
   afterAll(() => server.close())
@@ -54,16 +50,15 @@ describe('http service', () => {
     expect(headers).toEqual([null, `Bearer ${session.accessToken}`])
   })
 
-  it.each(['TOKEN_EXPIRED', 'UNAUTHENTICATED'])(
-    'reports %s as an invalid session',
-    async (code) => {
-      useAuthStore().setSession(createSession())
-      respond(401, { code, detail: 'x' })
+  it('ends the session without a message when unauthenticated', async () => {
+    useAuthStore().setSession(createSession())
+    respond(401, { code: 'UNAUTHENTICATED', detail: 'x' })
 
-      expect((await getError()).code).toBe(code)
-      expect(sessionInvalid).toHaveBeenCalledExactlyOnceWith(code)
-    },
-  )
+    expect((await getError()).code).toBe('UNAUTHENTICATED')
+    expect(useAuthStore().isLoggedIn).toBe(false)
+    expect(localStorage.getItem(STORAGE_KEYS.AUTH)).toBeNull()
+    expect(document.querySelector('.el-message')).toBeNull()
+  })
 
   it('ignores a 401 of a previous token', async () => {
     const auth = useAuthStore()
@@ -71,13 +66,23 @@ describe('http service', () => {
     server.use(
       mock.get('*/api/v1/test', () => {
         auth.setSession(createSession('new-token'))
-        return HttpResponse.json({ code: 'TOKEN_EXPIRED', detail: 'x' }, { status: 401 })
+        return HttpResponse.json({ code: 'UNAUTHENTICATED', detail: 'x' }, { status: 401 })
       }),
     )
 
     await getError()
 
-    expect(sessionInvalid).not.toHaveBeenCalled()
+    expect(auth.token).toBe('new-token')
+  })
+
+  it('adopts a newer session of another tab instead of ending it', async () => {
+    useAuthStore().setSession(createSession())
+    localStorage.setItem(STORAGE_KEYS.AUTH, JSON.stringify(createSession('new-token')))
+    respond(401, { code: 'UNAUTHENTICATED', detail: 'x' })
+
+    await getError()
+
+    expect(useAuthStore().token).toBe('new-token')
   })
 
   it('passes field errors to the caller without a message', async () => {

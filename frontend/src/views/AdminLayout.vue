@@ -5,6 +5,8 @@ import { useRouter } from 'vue-router'
 
 import SideMenu from '@/components/common/SideMenu.vue'
 import { RouteName } from '@/enums/route-name'
+import { logout } from '@/services/auth-service'
+import { ApiError } from '@/services/http/api-error'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
@@ -12,8 +14,21 @@ const auth = useAuthStore()
 
 const drawerVisible = ref(false)
 
-const logout = async () => {
-  auth.clearSession()
+const loggingOut = ref(false)
+
+/** 登出；API 失敗時仍清除瀏覽器的登入狀態 */
+const onLogout = async () => {
+  loggingOut.value = true
+  try {
+    await logout()
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error
+    }
+  } finally {
+    loggingOut.value = false
+    auth.clearSession()
+  }
   await router.push({ name: RouteName.LOGIN })
 }
 </script>
@@ -31,7 +46,7 @@ const logout = async () => {
       <span class="admin-layout__brand">Blog Admin System</span>
       <div class="admin-layout__user">
         <span>{{ auth.user?.displayName }}</span>
-        <el-button link type="primary" @click="logout">登出</el-button>
+        <el-button link type="primary" :loading="loggingOut" @click="onLogout">登出</el-button>
       </div>
     </header>
 

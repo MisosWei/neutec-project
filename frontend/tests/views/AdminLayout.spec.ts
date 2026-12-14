@@ -1,6 +1,8 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { http as mock, HttpResponse } from 'msw'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 
 import { createAppRouter } from '@/router/main-routes'
@@ -9,10 +11,25 @@ import AdminLayout from '@/views/AdminLayout.vue'
 
 import { createSession } from '../support/auth'
 
+const server = setupServer()
+
 describe('AdminLayout', () => {
+  beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+  afterEach(() => server.resetHandlers())
+  afterAll(() => server.close())
   beforeEach(() => localStorage.clear())
 
-  it('shows the user and logs out', async () => {
+  it.each([
+    ['succeeds', () => new HttpResponse(null, { status: 204 })],
+    ['fails', () => HttpResponse.error()],
+  ])('shows the user and logs out when the api %s', async (_, respond) => {
+    let calls = 0
+    server.use(
+      mock.post('*/api/v1/auth/logout', () => {
+        calls++
+        return respond()
+      }),
+    )
     const pinia = createPinia()
     setActivePinia(pinia)
     const auth = useAuthStore()
@@ -28,9 +45,9 @@ describe('AdminLayout', () => {
 
     const logout = wrapper.findAll('button').find((button) => button.text() === '登出')
     await logout!.trigger('click')
-    await flushPromises()
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/login'))
 
+    expect(calls).toBe(1)
     expect(auth.isLoggedIn).toBe(false)
-    expect(router.currentRoute.value.fullPath).toBe('/login')
   })
 })

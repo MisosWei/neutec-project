@@ -4,11 +4,13 @@ import { computed, ref } from 'vue'
 import type { AuthUser } from '@/api/types/auth'
 import { STORAGE_KEYS } from '@/consts/storage-keys'
 
+/** 登入狀態 */
 export interface AuthSession {
   accessToken: string
   user: AuthUser
 }
 
+/** 資料是否為完整的登入狀態 */
 const isAuthSession = (value: unknown): value is AuthSession => {
   const session = value as Partial<AuthSession> | null
   return (
@@ -37,14 +39,16 @@ export const useAuthStore = defineStore('auth', () => {
   const user = computed(() => session.value?.user ?? null)
   const isLoggedIn = computed(() => session.value !== null)
 
+  /** 保存登入狀態 */
   const setSession = (value: AuthSession) => {
-    session.value = value
     localStorage.setItem(STORAGE_KEYS.AUTH, JSON.stringify(value))
+    session.value = value
   }
 
+  /** 清除登入狀態 */
   const clearSession = () => {
-    session.value = null
     localStorage.removeItem(STORAGE_KEYS.AUTH)
+    session.value = null
   }
 
   /** 以 localStorage 的內容更新登入狀態 */
