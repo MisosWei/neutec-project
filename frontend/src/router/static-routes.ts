@@ -15,10 +15,10 @@ export const staticRoutes: RouteRecordRaw[] = [
     meta: { requiresAuth: false },
   },
   {
-    // AdminLayout 為登入後頁面的父路由，其下所有子路由皆需登入
-    path: '/',
+    // AdminLayout 為登入後頁面的父路由，其下所有子路由皆需登入；首頁由路由守衛導向選單的第一個頁面
+    path: ROUTE_PATHS.HOME,
+    name: RouteName.HOME,
     component: AdminLayout,
-    redirect: ROUTE_PATHS.ARTICLES,
     meta: { requiresAuth: true },
     children: [
       {

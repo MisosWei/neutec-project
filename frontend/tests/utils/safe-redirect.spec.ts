@@ -19,7 +19,7 @@ describe('safeRedirect', () => {
     'javascript:alert(1)',
     '/login',
     '/login?redirect=/login',
-  ])('falls back to the article list for %j', (value) => {
-    expect(safeRedirect(value)).toBe('/articles')
+  ])('falls back to the home page for %j', (value) => {
+    expect(safeRedirect(value)).toBe('/')
   })
 })

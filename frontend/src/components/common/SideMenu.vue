@@ -1,18 +1,24 @@
 <script setup lang="ts">
+import { Document, Menu } from '@element-plus/icons-vue'
+import type { Component } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { MENU_ITEMS } from '@/consts/menu'
+import { useMenuStore } from '@/stores/menu'
+
+/** 圖示名稱對應的圖示，沒有對應時使用 Menu */
+const ICONS: Record<string, Component> = { document: Document }
 
 const emit = defineEmits<{ select: [] }>()
 
 const route = useRoute()
+const menu = useMenuStore()
 </script>
 
 <template>
   <nav aria-label="主選單">
     <el-menu class="side-menu" router :default-active="route.path" @select="emit('select')">
-      <el-menu-item v-for="item in MENU_ITEMS" :key="item.path" :index="item.path">
-        <el-icon><component :is="item.icon" /></el-icon>
+      <el-menu-item v-for="item in menu.items" :key="item.path" :index="item.path">
+        <el-icon><component :is="ICONS[item.icon] ?? Menu" /></el-icon>
         <span>{{ item.title }}</span>
       </el-menu-item>
     </el-menu>

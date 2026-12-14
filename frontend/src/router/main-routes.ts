@@ -12,6 +12,7 @@ import { RouteName } from '@/enums/route-name'
 import { staticRoutes } from '@/router/static-routes'
 import { useAuthStore } from '@/stores/auth'
 import { useLoadingStore } from '@/stores/loading'
+import { useMenuStore } from '@/stores/menu'
 import { safeRedirect } from '@/utils/safe-redirect'
 
 /** 路由或其父路由是否需要登入 */
@@ -25,15 +26,24 @@ const loginRoute = (path: string) => ({ name: RouteName.LOGIN, query: { redirect
 export const createAppRouter = (history: RouterHistory): Router => {
   const router = createRouter({ history, routes: staticRoutes })
 
-  router.beforeEach((to) => {
+  router.beforeEach(async (to) => {
     useLoadingStore().show()
     const auth = useAuthStore()
 
     if (to.name === RouteName.LOGIN && auth.isLoggedIn) {
       return safeRedirect(to.query.redirect)
     }
-    if (requiresAuth(to) && !auth.isLoggedIn) {
+    if (!requiresAuth(to)) {
+      return
+    }
+    if (!auth.isLoggedIn) {
       return loginRoute(to.fullPath)
+    }
+    const menu = useMenuStore()
+    await menu.load()
+    // 首頁導向選單的第一個頁面
+    if (to.name === RouteName.HOME && menu.firstPath) {
+      return menu.firstPath
     }
   })
 
