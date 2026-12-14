@@ -136,6 +136,7 @@
 | `user.id` | number | 使用者 ID |
 | `user.email` | string | Email |
 | `user.displayName` | string | 顯示名稱 |
+| `user.role` | string | 角色：`ADMIN`（可編輯、刪除所有文章）/ `USER`（只能編輯、刪除自己的文章） |
 
 ```json
 {
@@ -145,7 +146,8 @@
   "user": {
     "id": 1,
     "email": "alice@example.com",
-    "displayName": "Alice"
+    "displayName": "Alice",
+    "role": "USER"
   }
 }
 ```
@@ -242,7 +244,7 @@
 ```
 
 - 列表**不回傳內容與標籤**：減少回應大小，並避免查詢標籤造成 N+1 問題
-- 前端以 `author.id` 與目前登入者比對，非作者本人的文章隱藏編輯、刪除按鈕；後端仍會再次檢查權限
+- 前端只在目前登入者為作者本人或 `ADMIN` 時，顯示編輯、刪除按鈕；後端仍會再次檢查權限
 
 **錯誤**
 
@@ -349,7 +351,7 @@
 ```
 
 - **整筆取代**：標籤以本次傳送的清單為準，未傳送的標籤會被移除
-- 只有作者本人可以編輯
+- 只有作者本人或 `ADMIN` 可以編輯；由 `ADMIN` 編輯時，作者不變
 
 **Response `200 OK`** — `ArticleDetail`（`version` 為更新後的新版本號）
 
@@ -358,7 +360,7 @@
 | 狀態碼 | code | 情境 |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | 欄位驗證失敗 |
-| 403 | `ARTICLE_FORBIDDEN` | 不是作者本人 |
+| 403 | `ARTICLE_FORBIDDEN` | 不是作者本人，也不是 `ADMIN` |
 | 404 | `ARTICLE_NOT_FOUND` | 文章不存在 |
 | 409 | `ARTICLE_VERSION_CONFLICT` | `version` 與目前版本不同，文章已被其他人修改 |
 
@@ -366,7 +368,7 @@
 
 ### DELETE /articles/{id} — 刪除文章
 
-- 只有作者本人可以刪除
+- 只有作者本人或 `ADMIN` 可以刪除
 - 不檢查 `version`：刪除是使用者確認後的明確操作，即使內容剛被修改，刪除的結果也相同
 
 **Response `204 No Content`**
@@ -375,7 +377,7 @@
 
 | 狀態碼 | code | 情境 |
 |---|---|---|
-| 403 | `ARTICLE_FORBIDDEN` | 不是作者本人 |
+| 403 | `ARTICLE_FORBIDDEN` | 不是作者本人，也不是 `ADMIN` |
 | 404 | `ARTICLE_NOT_FOUND` | 文章不存在 |
 
 ---
@@ -494,7 +496,7 @@
 | `TOKEN_EXPIRED` | 401 | Access Token 已過期 | 呼叫 `/auth/refresh` 後重送請求 |
 | `REFRESH_TOKEN_INVALID` | 401 | Refresh Token 無效或已過期 | 清除登入狀態，導回登入頁並提示「登入已逾時，請重新登入」 |
 | `FORBIDDEN` | 403 | 沒有權限執行此操作 | 提示「沒有權限執行此操作」 |
-| `ARTICLE_FORBIDDEN` | 403 | 不是作者本人 | 提示「沒有權限操作此文章」 |
+| `ARTICLE_FORBIDDEN` | 403 | 不是作者本人，也不是 `ADMIN` | 提示「沒有權限操作此文章」 |
 | `ARTICLE_NOT_FOUND` | 404 | 文章不存在 | 提示「文章不存在或已被刪除」，並重新查詢列表 |
 | `RESOURCE_NOT_FOUND` | 404 | API 路徑不存在 | 顯示通用錯誤提示 |
 | `METHOD_NOT_ALLOWED` | 405 | 不支援的 HTTP 方法 | 顯示通用錯誤提示 |
