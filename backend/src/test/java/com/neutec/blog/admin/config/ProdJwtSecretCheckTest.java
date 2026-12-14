@@ -16,8 +16,8 @@ class ProdJwtSecretCheckTest {
     private static final String CUSTOM_SECRET = "0123456789abcdef0123456789abcdef";
 
     @Test
-    void prod_rejectsSecretFromEnvExample() throws IOException {
-        runner(envExampleSecret())
+    void prod_rejectsSecretFromEnvFile() throws IOException {
+        runner(envFileSecret())
                 .withPropertyValues("spring.profiles.active=prod")
                 .run(context -> assertThat(context).hasFailed());
     }
@@ -30,8 +30,8 @@ class ProdJwtSecretCheckTest {
     }
 
     @Test
-    void dev_acceptsSecretFromEnvExample() throws IOException {
-        runner(envExampleSecret())
+    void dev_acceptsSecretFromEnvFile() throws IOException {
+        runner(envFileSecret())
                 .withPropertyValues("spring.profiles.active=dev")
                 .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ProdJwtSecretCheck.class));
     }
@@ -42,9 +42,9 @@ class ProdJwtSecretCheckTest {
                 .withUserConfiguration(ProdJwtSecretCheck.class);
     }
 
-    private static String envExampleSecret() throws IOException {
+    private static String envFileSecret() throws IOException {
         Properties env = new Properties();
-        try (InputStream in = Files.newInputStream(Path.of("../.env.example"))) {
+        try (InputStream in = Files.newInputStream(Path.of("../.env"))) {
             env.load(in);
         }
         return env.getProperty("JWT_SECRET");

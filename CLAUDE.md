@@ -129,5 +129,5 @@ from 1 instead of 0.
 
 - **一個 commit 只做一件事**：前端與後端的變更原則上分開提交
 - **只在使用者要求時才 commit**；commit 前先執行 `git status` 與 `git diff` 確認內容
-- **不提交任何機密**：根目錄 `.env`、金鑰、密碼等；只提交 `.env.example`
+- **不提交任何機密**：金鑰、密碼、根目錄 `.env.<環境>` 等；根目錄 `.env` 會提交，只能放本機使用的預設值
 - **不加 `Co-Authored-By` 等 AI 署名**：commit message 只包含 header、body、footer，不附加任何 agent 或 AI 工具的署名資訊
