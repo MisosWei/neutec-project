@@ -13,7 +13,10 @@
 - [共通規則](#共通規則)
 - [API 清單](#api-清單)
 - [認證](#認證)
+  - [Token 規則](#token-規則)
   - [POST /auth/login — 登入](#post-authlogin--登入)
+  - [POST /auth/refresh — 換發 Token](#post-authrefresh--換發-token)
+  - [POST /auth/logout — 登出](#post-authlogout--登出)
 - [文章](#文章)
   - [GET /articles — 文章列表](#get-articles--文章列表)
   - [GET /articles/{id} — 文章詳細資料](#get-articlesid--文章詳細資料)
@@ -37,7 +40,7 @@
 | 格式 | `Content-Type: application/json`，欄位名稱使用 camelCase |
 | 時間 | ISO-8601 UTC 格式，如 `"2026-12-10T05:30:00Z"`；由前端轉為使用者當地時間顯示 |
 | 列舉值 | 大寫字串，如 `"DRAFT"`、`"PUBLISHED"` |
-| 認證 | 除登入外，所有 API 必須帶 `Authorization: Bearer <accessToken>` |
+| 認證 | 除登入、換發與登出外，所有 API 必須帶 `Authorization: Bearer <accessToken>` |
 | 錯誤 | 一律使用 [ProblemDetail（RFC 7807）](#錯誤格式) 格式 |
 | 錯誤訊息語系 | 繁體中文，前端可直接顯示 |
 | 追蹤碼 | 所有回應（含成功）皆帶 `X-Trace-Id` header；後端 log 每一行記錄相同的值 |
@@ -68,6 +71,8 @@
 | 方法 | 路徑 | operationId | 說明 | 認證 | 成功狀態碼 |
 |---|---|---|---|---|---|
 | POST | `/auth/login` | `login` | 登入 | 否 | 200 |
+| POST | `/auth/refresh` | `refreshToken` | 換發 Token | Refresh Token cookie | 200 |
+| POST | `/auth/logout` | `logout` | 登出 | 否 | 204 |
 | GET | `/articles` | `searchArticles` | 文章列表（搜尋、分頁） | 是 | 200 |
 | GET | `/articles/{id}` | `getArticle` | 文章詳細資料 | 是 | 200 |
 | POST | `/articles` | `createArticle` | 新增文章 | 是 | 201 |
@@ -75,12 +80,35 @@
 | DELETE | `/articles/{id}` | `deleteArticle` | 刪除文章 | 是 | 204 |
 | GET | `/tags` | `searchTags` | 既有標籤（輸入建議） | 是 | 200 |
 
-- **登出不需要 API**：JWT 不保存在伺服器端，前端清除 Token 即完成登出
 - **不需要「取得目前使用者」API**：登入回應已包含使用者資料，由前端保存於 localStorage
 
 ---
 
 ## 認證
+
+### Token 規則
+
+| | Access Token | Refresh Token |
+|---|---|---|
+| 用途 | 呼叫 API | 換發新的 Access Token |
+| 格式 | JWT | 隨機字串 |
+| 有效時間 | 30 分鐘 | **從登入起算 9 小時**，換發時不延長 |
+| 傳遞方式 | `Authorization` header | `refresh_token` cookie，由瀏覽器自動帶上 |
+| 伺服器端 | 不保存，只驗證簽章與有效時間 | 保存雜湊值，可撤銷 |
+
+**Refresh Token cookie 的屬性**
+
+| 屬性 | 值 | 說明 |
+|---|---|---|
+| `HttpOnly` | 開啟 | JavaScript 無法讀取 |
+| `SameSite` | `Strict` | 其他網站發出的請求不會帶上 |
+| `Path` | `/api/v1/auth` | 只有認證相關的 API 會收到 |
+| `Max-Age` | 剩餘有效秒數 | 登入時為 `32400`（9 小時） |
+| `Secure` | 僅 `prod` 開啟 | 只透過 HTTPS 傳送 |
+
+- 登入、換發與登出一律忽略 `Authorization` header，Access Token 過期時仍可換發與登出
+- 同一帳號可同時在多個瀏覽器登入，各自獨立
+- 前端收到 `TOKEN_EXPIRED` 時呼叫 `/auth/refresh`，成功後重送原本的請求；每個請求最多重送一次
 
 ### POST /auth/login — 登入
 
@@ -128,6 +156,37 @@
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | 欄位驗證失敗 |
 | 401 | `INVALID_CREDENTIALS` | 帳號或密碼錯誤（不區分帳號不存在或密碼錯誤） |
+
+- 成功時以 `Set-Cookie` 寫入 Refresh Token，不包含在 Response Body
+- 瀏覽器已有 Refresh Token cookie 時，登入成功後原本那次登入的所有 Refresh Token 立即失效
+
+### POST /auth/refresh — 換發 Token
+
+沒有 Request Body，由 cookie 帶入 Refresh Token。
+
+**Response `200 OK`** — 格式與[登入](#post-authlogin--登入)相同
+
+- 每次換發都會以 `Set-Cookie` 寫入新的 Refresh Token，舊的隨即作廢
+- 舊的 Refresh Token 在作廢後 **10 秒內**仍可換發，供多個分頁同時換發時使用
+- 作廢超過 10 秒後再次使用時視為外洩，該次登入的所有 Refresh Token 立即失效
+
+**錯誤**
+
+| 狀態碼 | code | 情境 |
+|---|---|---|
+| 401 | `REFRESH_TOKEN_INVALID` | 沒有 cookie，或 Refresh Token 不存在、已過期、已失效、重複使用，或使用者已刪除 |
+
+- 回傳此錯誤時不變更 cookie，前端導回登入頁，重新登入後會寫入新的 cookie
+
+### POST /auth/logout — 登出
+
+沒有 Request Body，由 cookie 帶入 Refresh Token。
+
+**Response `204 No Content`**
+
+- 該次登入的所有 Refresh Token 立即失效，並清除 cookie；不影響其他瀏覽器的登入
+- 沒有 cookie 或 Refresh Token 已失效時同樣回傳 204
+- 已發出的 Access Token 在過期前仍有效（最長 30 分鐘），前端須於登出時清除
 
 ---
 
@@ -432,7 +491,8 @@
 | `MALFORMED_REQUEST` | 400 | 請求無法解析（JSON 格式錯誤、列舉值不正確、不支援的 Content-Type 等） | 顯示通用錯誤提示 |
 | `INVALID_CREDENTIALS` | 401 | 帳號或密碼錯誤 | 登入頁顯示「帳號或密碼錯誤」 |
 | `UNAUTHENTICATED` | 401 | 未帶 Token 或 Token 無效 | 清除登入狀態，導回登入頁 |
-| `TOKEN_EXPIRED` | 401 | Token 已過期 | 清除登入狀態，導回登入頁並提示「登入已逾時，請重新登入」 |
+| `TOKEN_EXPIRED` | 401 | Access Token 已過期 | 呼叫 `/auth/refresh` 後重送請求 |
+| `REFRESH_TOKEN_INVALID` | 401 | Refresh Token 無效或已過期 | 清除登入狀態，導回登入頁並提示「登入已逾時，請重新登入」 |
 | `FORBIDDEN` | 403 | 沒有權限執行此操作 | 提示「沒有權限執行此操作」 |
 | `ARTICLE_FORBIDDEN` | 403 | 不是作者本人 | 提示「沒有權限操作此文章」 |
 | `ARTICLE_NOT_FOUND` | 404 | 文章不存在 | 提示「文章不存在或已被刪除」，並重新查詢列表 |
