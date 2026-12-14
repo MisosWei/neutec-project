@@ -49,28 +49,31 @@ frontend/
 │   │   └── types/                對應自動產生型別的別名（唯一引用 schema.d.ts 的地方）
 │   ├── assets/styles/            theme.css（Element Plus 主題變數與品牌色）、main.css（全域樣式）
 │   ├── components/
-│   │   ├── common/               SideMenu.vue（側邊選單）
-│   │   └── article/              ArticleFormDialog.vue（新增 / 編輯）、article-form.schema.ts（yup 驗證規則）、
+│   │   ├── common/               SideMenu.vue（側邊選單）、ListPagination.vue（分頁列）
+│   │   └── article/              ArticleFormDialog.vue（新增 / 編輯）、
 │   │                             ArticleSearchForm.vue（篩選條件）、ArticleViewDialog.vue（檢視）、ArticleStatusTag.vue、TagInput.vue
-│   ├── composables/              可重用邏輯，如 use-article-list.ts（列表、搜尋、分頁狀態）
-│   ├── consts/                   常數，如 localStorage 的 key、路由路徑、側邊選單、Element Plus 的顯示文字
-│   ├── enums/                    列舉，如 ErrorCode（錯誤代碼）、RouteName（路由名稱）、ArticleStatus 與其中文名稱
+│   ├── composables/              可重用邏輯：use-paged-list.ts（分頁列表的共用機制）、use-article-list.ts（文章列表）、
+│   │                             use-smooth-loading.ts（避免 loading 閃爍）
+│   ├── consts/                   常數，如 localStorage 的 key、路由路徑、側邊選單、每頁筆數、Element Plus 的顯示文字
+│   ├── enums/                    列舉，如 ErrorCode（錯誤代碼）、RouteName（路由名稱）、ArticleStatus 與其中文名稱、UserRole（使用者角色）
 │   ├── router/
 │   │   ├── static-routes.ts      路由定義
-│   │   ├── main-routes.ts        建立 router 與路由守衛
-│   │   ├── session.ts            登入失效、其他分頁登入登出時的導頁
+│   │   ├── main-routes.ts        建立 router、路由守衛，以及登入狀態改變時的導頁
 │   │   └── route-meta.d.ts       路由 meta 的型別
 │   ├── services/
 │   │   ├── http/
 │   │   │   ├── http-service.ts   建立 Axios 實例
 │   │   │   ├── api-error.ts      API 錯誤
-│   │   │   ├── session-invalid.ts  登入失效的通知
-│   │   │   └── interceptors/     request-auth-interceptor.ts、response-error-interceptor.ts
+│   │   │   ├── axios-config.d.ts 請求設定的自訂欄位
+│   │   │   ├── loading-adapter.ts  呼叫 API 期間顯示全域 loading
+│   │   │   └── interceptors/     request-auth-interceptor.ts、token-refresh-interceptor.ts、
+│   │   │                         response-error-interceptor.ts
 │   │   ├── auth-service.ts
 │   │   ├── article-service.ts
+│   │   ├── menu-service.ts       取得選單（目前定義於前端）
 │   │   └── tag-service.ts
-│   ├── stores/                   auth.ts（Token 與登入使用者）、loading.ts（全域 loading）
-│   ├── utils/                    logger.ts、datetime.ts、form-field.ts、safe-redirect.ts
+│   ├── stores/                   auth.ts（Token 與登入使用者）、menu.ts（選單）、loading.ts（全域 loading）
+│   ├── utils/                    logger.ts、datetime.ts、form-field.ts、http-header.ts、route-query.ts、safe-redirect.ts
 │   ├── views/
 │   │   ├── AdminLayout.vue       登入後的版面（頁首、側邊選單），作為父路由元件
 │   │   ├── auth/                 LoginView.vue
@@ -114,7 +117,7 @@ frontend/
 - 以 `env.d.ts` 宣告 `ImportMetaEnv` 型別，讀取環境變數時有型別檢查
 - 環境變數在**打包時寫入**程式碼，每個環境需分別打包；容器建置時以 build arg 指定 mode
 
-變數項目（初版）：
+變數項目：
 
 | 變數 | 說明 |
 |---|---|
@@ -127,6 +130,7 @@ frontend/
 
 | 路徑 | 頁面 | 需要登入 | 載入方式 |
 |---|---|---|---|
+| `/` | 首頁，導向選單的第一個頁面 | 是 | — |
 | `/login` | 登入 | 否 | 立即載入 |
 | `/articles` | 文章列表（新增、編輯以 Dialog 開啟） | 是 | 延遲載入 |
 | `/:pathMatch(.*)*` | 找不到頁面 | — | 延遲載入 |
@@ -134,9 +138,15 @@ frontend/
 - 登入後的頁面以 `AdminLayout` 作為父路由，`meta.requiresAuth: true` 設定在**父路由**上，子路由自動繼承：之後新增的頁面即使忘了標註，也預設需要登入（安全預設）
 - **路由守衛**（`main-routes.ts`）
   - 以 `to.matched.some(r => r.meta.requiresAuth)` 判斷（涵蓋父路由繼承），未登入導向登入頁，並以 `redirect` 參數記住原本要前往的頁面，登入後直接帶回
-  - 已登入者進入 `/login` 時導向文章列表
-  - **Token 是否過期只由後端判斷**：前端不以使用者的電腦時間檢查，避免時間不準造成誤判；API 回傳 `TOKEN_EXPIRED` 時才導向登入頁
-- 換頁時於頁面頂端顯示 loading 線條，完成後關閉
+  - 已登入者進入 `/login` 時導向首頁
+  - 進入需登入的頁面前先取得選單，每位使用者只取得一次；**首頁依選單導向第一個頁面**，不寫死特定頁面
+  - **Token 是否過期只由後端判斷**：前端不以使用者的電腦時間檢查，避免時間不準造成誤判；API 回傳 `TOKEN_EXPIRED` 時才換發，無法換發時導向登入頁
+- **登入狀態改變時的導頁**（`followSession`）：登出或登入失效時前往登入頁，並記住原本的頁面；其他分頁登入時離開登入頁
+
+### 選單
+
+- 選單由 `services/menu-service.ts` 的 `getMenus()` 提供，目前回傳 `consts/menu.ts` 的內容；後端提供選單 API 後，只需修改此函式
+- 圖示以名稱表示（如 `document`），由 `SideMenu.vue` 對應至實際的圖示
 
 ### 延遲載入策略
 
@@ -164,22 +174,45 @@ frontend/
 
 ### 登入後的版面
 
-- 上方為頁首（系統名稱、使用者名稱、登出），左側為側邊選單，選單項目定義於 `consts/menu.ts`
+- 上方為頁首（系統名稱、使用者名稱、登出），左側為側邊選單，選單內容見上方「選單」
 - 手機寬度時側邊選單收合，由頁首的按鈕開啟
+- 登出時呼叫 API 使伺服器端的登入失效；API 失敗時仍清除瀏覽器的登入狀態並回到登入頁
 
 ### 文章列表頁
 
 - 顯示標題、作者、建立時間、發佈狀態
-- 以 `author.id` 與目前登入者比對，**非作者本人的文章隱藏編輯、刪除按鈕**（後端仍會再次檢查權限）
+- 編輯、刪除按鈕**只在目前登入者為作者本人或 `ADMIN` 時顯示**（後端仍會再次檢查權限）
+- 點選標題開啟檢視視窗；標題以主色顯示，滑鼠移過時加上底線
 - 每頁筆數可選 10、20、50，預設 10；變更後從第一頁開始
 - 篩選條件、頁碼與每頁筆數**同步至網址**（如 `/articles?keyword=vue&page=2&size=20`，預設值省略），重新整理或返回上一頁時狀態不會消失
 - 刪除前顯示確認對話框
 - 可依標題、狀態、建立日期篩選；按 Enter 或搜尋按鈕才執行，並從第一頁開始，「清除」會移除所有條件
 - 建立日期只傳年月日，並附上瀏覽器的時區，由後端換算時差
-- 點選標題開啟檢視視窗，可閱讀所有文章的內容
+- 檢視視窗可閱讀所有文章的內容
 - 查詢中顯示 loading；查詢失敗顯示「文章載入失敗」，沒有資料顯示「找不到符合的文章」
 - 只採用最後一次查詢的結果，避免較慢的舊查詢覆蓋新結果
 - 目前頁碼沒有資料時（如刪除該頁最後一篇），自動前往最後一頁
+
+### 分頁列表的共用機制
+
+新的查詢頁面只需提供路由名稱、篩選條件的解析與查詢函式，即具備與文章列表相同的行為（網址同步、換頁、調整筆數、只採用最後一次查詢、超出範圍時前往最後一頁）：
+
+```ts
+const list = usePagedList<UserFilters, UserItem>({
+  routeName: RouteName.USER_LIST,
+  parseFilters: (query) => ({ keyword: parseText(query.keyword) }),
+  fetchPage: (filters, params) => searchUsers({ ...filters, ...params }),
+})
+```
+
+- 分頁列使用 `ListPagination.vue`；網址參數的解析函式位於 `utils/route-query.ts`
+
+### Loading
+
+- **全域 loading**：換頁與呼叫 API 期間，於頁面頂端顯示線條；多個請求同時進行時，全部完成後才結束
+- **避免快速閃爍**（`useSmoothLoading`）：超過 200 毫秒才顯示；結束後持續顯示 300 毫秒，期間有新的請求時不中斷。列表與 Dialog 的 loading 使用相同機制
+- 不需顯示的請求加上 `skipLoading: true`，如輸入標籤時的建議查詢
+- 送出按鈕於送出當下立即顯示 loading，避免重複送出
 
 ### 新增 / 編輯文章 Dialog
 
@@ -191,7 +224,7 @@ frontend/
 - 輸入的標籤與既有標籤只有大小寫不同時，於加入當下換成既有標籤的寫法
 - 後端回傳的欄位錯誤顯示於對應欄位
 - 表單有修改時，關閉 Dialog 前詢問「確定放棄修改嗎？」
-- 編輯時於表單上方顯示作者與建立時間（唯讀）
+- 編輯時於表單最下方顯示作者與建立時間（唯讀）
 - 標題與內容顯示目前字數；超過上限時顯示錯誤，不截斷輸入，避免貼上長文時內容遺失
 - 儲存成功後關閉 Dialog 並顯示成功提示；新增後回到沒有篩選的第一頁，編輯後留在目前頁面
 
@@ -232,20 +265,31 @@ npm run gen:api
 
 - `http-service.ts` 建立 Axios 實例，攔截器拆分為獨立檔案
 - **request-auth-interceptor**：自動在 header 加上 `Authorization: Bearer <token>`
+- **token-refresh-interceptor**：收到 `TOKEN_EXPIRED` 時換發 Token 並重送請求，規則見下方「自動換發 Token」
 - **response-error-interceptor**：依 ProblemDetail 的 `code` 統一處理，對應方式以 [API.md — 錯誤代碼](../API.md#錯誤代碼) 為準
-  - `TOKEN_EXPIRED` → 清除登入狀態，導回登入頁並提示「登入已逾時，請重新登入」
+  - `REFRESH_TOKEN_INVALID`，或重送後仍為 `TOKEN_EXPIRED` → 清除登入狀態，導回登入頁並提示「登入已逾時，請重新登入」
   - `UNAUTHENTICATED` → 清除登入狀態，導回登入頁
   - `VALIDATION_FAILED` → 交由表單將 `errors` 顯示於對應欄位
   - `ARTICLE_VERSION_CONFLICT` → 交由表單處理
   - `ARTICLE_FORBIDDEN`、`ARTICLE_NOT_FOUND` → 顯示對應提示
   - `INTERNAL_ERROR` 與其他 → 顯示通用錯誤提示，500 時一併顯示 `traceId`
 
+### 自動換發 Token
+
+- **使用者不會察覺 Token 過期**：換發成功後重送原本的請求，填寫到一半的表單不會遺失
+- **同時過期的請求只換發一次**：其他請求等待同一次換發的結果；其他分頁已換發時直接採用，不再換發
+- **每個請求最多換發一次**，不會無限循環
+- **換發的逾時為 5 秒，沒有收到回應時自動重試一次**：後端允許舊的 Refresh Token 在使用後 10 秒內再次換發，重試須在此時間內送達；兩邊的設定須一併調整
+- **網路錯誤造成換發失敗時不登出**，只顯示錯誤，可再次操作
+- **換發期間已登出或改為其他帳號登入時，不採用換發結果，也不重送**，避免以另一個使用者的身分送出請求
+- Refresh Token 存於 `HttpOnly` cookie，由瀏覽器自動帶上，前端程式碼不會接觸
+
 ### 登入狀態
 
-- 以 Pinia 管理 Token 與登入使用者，並同步存入 localStorage，重新整理後仍保持登入；localStorage 的資料損壞時視為未登入
+- 以 Pinia 管理 Access Token 與登入使用者，並同步存入 localStorage，重新整理後仍保持登入；localStorage 的資料損壞時視為未登入
 - **多個分頁同步登入狀態**：以瀏覽器的 `storage` 事件偵測，一個分頁登入或登出時，其他分頁跟著導頁
 - **不清除較新的登入狀態**：重新登入後才收到的舊請求 401 會被忽略；收到 401 時若其他分頁已重新登入，直接採用新的登入狀態
-- **HTTP 層不直接操作路由**：攔截器透過 `session-invalid.ts` 通知登入失效，由 `router/session.ts` 負責導頁，避免模組循環引用
+- **HTTP 層不直接操作路由**：攔截器只清除登入狀態，由 `main-routes.ts` 監看登入狀態並導頁，避免模組循環引用
 
 ---
 
@@ -255,8 +299,8 @@ npm run gen:api
 
 | 題目要求（Angular） | Vue 的對應做法 |
 |---|---|
-| Reactive Form | VeeValidate + yup：以 schema 定義表單結構與驗證規則，並以 `yup.InferType` 推導 TypeScript 型別 |
-| `ChangeDetectionStrategy.OnPush` | Vue 的響應式系統只更新有變動的部分；搭配 `computed`、`shallowRef` 減少不必要的重新渲染 |
+| Reactive Form | VeeValidate + yup：以 schema 定義表單結構與驗證規則 |
+| `ChangeDetectionStrategy.OnPush` | Vue 的響應式系統只更新有變動的部分，不需手動設定變更偵測；衍生的資料以 `computed` 快取，相依的資料改變時才重新計算 |
 | Lazy Loading 與功能模組分離 | Vue Router 的 `() => import()`、`defineAsyncComponent`，以及依功能劃分的目錄 |
 
 ---
@@ -273,7 +317,7 @@ npm run gen:api
 
 ### 樣式
 
-- 元件外觀使用 Element Plus 內建樣式；版面排列使用 Element Plus 的版面元件（如 `el-row` / `el-col`、`el-space`）
+- 元件外觀使用 Element Plus 內建樣式；版面排列使用 CSS 的 Grid 與 Flexbox
 - 主題色與品牌色集中於 `assets/styles/theme.css`：主色為寶藍色，搭配天藍漸層線條與黃色點綴；狀態色較 Element Plus 預設值深，確保文字清晰
 - 登入頁使用漸層背景，登入後的頁面維持素色背景，以閱讀與操作為主
 - 頁面自訂樣式寫在元件內的 Scoped CSS，顏色、間距等盡量引用 Element Plus 的 CSS 變數，保持風格一致
@@ -297,8 +341,8 @@ npm run gen:api
 
 | 測試類型 | 工具 | 測試重點 |
 |---|---|---|
-| 單元測試 | Vitest | yup 驗證規則、工具函式、Pinia store |
-| 元件測試 | Vitest + Vue Test Utils | 登入表單、文章表單 Dialog（驗證訊息、送出行為）、列表三種狀態 |
+| 單元測試 | Vitest | 工具函式、Pinia store、路由守衛與導頁、HTTP 攔截器（錯誤處理、自動換發 Token）、loading 的顯示時機 |
+| 元件測試 | Vitest + Vue Test Utils | 登入表單、文章表單 Dialog（驗證訊息、送出行為、版本衝突）、標籤輸入、列表的搜尋與換頁、登出 |
 | API 模擬 | MSW（Mock Service Worker） | 在 HTTP 層模擬後端回應，元件程式碼不需為測試修改 |
 
 ### 覆蓋率

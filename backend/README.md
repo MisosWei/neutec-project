@@ -10,15 +10,13 @@ Blog Admin System 的後端服務，提供登入驗證與文章管理的 RESTful
 
 ## 技術選型
 
-| 項目 | 技術 |
-|---|---|
 | 項目 | 技術 | 版本 |
 |---|---|---|
 | 語言 | Java | 21 |
 | 框架 | Spring Boot | 4.1.3 |
 | 建置工具 | Maven（Maven Wrapper） | 3.9.16 |
 | 資料存取 | Spring Data JPA（Hibernate） | Hibernate 7.4 |
-| 資料庫 | PostgreSQL | — |
+| 資料庫 | PostgreSQL | 18 |
 | Schema Migration | Flyway | 12.4 |
 | 安全 | Spring Security + JWT（OAuth2 Resource Server） | Spring Security 7.1 |
 | JSON | Jackson | 3.1 |
@@ -82,22 +80,24 @@ com.neutec.blog.admin
 │   ├── article/     ArticleController
 │   └── tag/         TagController（提供既有標籤清單，供前端輸入時選擇）
 ├── service/
-│   ├── auth/        IAuthService、AuthServiceImpl
+│   ├── auth/        IAuthService、AuthServiceImpl、IRefreshTokenService、RefreshTokenServiceImpl
 │   ├── article/     IArticleService、ArticleServiceImpl
 │   └── tag/         ITagService、TagServiceImpl
 ├── repository/
 │   ├── ContainsSpecification   （共用的模糊搜尋條件）
+│   ├── auth/        IRefreshTokenRepository
 │   ├── user/        IUserRepository
 │   ├── article/     IArticleRepository、ArticleSpecifications（查詢條件）
 │   └── tag/         ITagRepository
 ├── entity/
 │   ├── BaseEntity   （共用的 id 與稽核欄位）
+│   ├── auth/        RefreshToken
 │   ├── user/        User
 │   ├── article/     Article
 │   └── tag/         Tag
 ├── dto/
 │   ├── common/      PageResponseDto
-│   ├── auth/        LoginRequestDto、LoginResponseDto、LoginUserDto
+│   ├── auth/        LoginRequestDto、LoginResponseDto、LoginUserDto、AuthResultDto、RefreshTokenDto
 │   ├── article/     ArticleCreateRequestDto、ArticleUpdateRequestDto、ArticleSearchRequestDto、
 │   │                ArticleListItemDto、ArticleDetailDto、AuthorSummaryDto
 │   └── tag/         TagSearchRequestDto、TagItemDto
@@ -107,12 +107,13 @@ com.neutec.blog.admin
 │   └── tag/         ITagMapper
 ├── exception/       GlobalExceptionHandler、BusinessException、FieldErrorItem
 ├── security/        SecurityConfig、SecurityErrorHandler（401 / 403 回應）、SecurityAuditorAware、
-│                    JwtTokenService（簽發 Token）、JwtExpiryValidator（檢查過期）
+│                    JwtTokenService（簽發 Token）、JwtExpiryValidator（檢查過期）、
+│                    RefreshTokenCookie（產生 Refresh Token 的 cookie）
 ├── filter/          TraceIdFilter（請求追蹤碼）
-├── enums/           ErrorCode（錯誤代碼）、ArticleStatus（文章狀態）
+├── enums/           ErrorCode（錯誤代碼）、ArticleStatus（文章狀態）、UserRole（使用者角色）
 ├── annotation/      CurrentUserId（注入目前登入者的 ID）
 ├── util/            TextUtils（文字處理）、ValidationUtils（資料驗證的共用處理）
-└── config/          JpaConfig、OpenApiConfig、JwtProperties、ProdJwtSecretCheck
+└── config/          JpaConfig、OpenApiConfig、JwtProperties、RefreshTokenProperties、ProdJwtSecretCheck
 ```
 
 - `exception`、`security`、`filter`、`enums`、`annotation`、`util`、`config` 為所有功能共用，不再依功能細分
@@ -146,7 +147,7 @@ public class JpaConfig { ... }
 | 層 | 負責 | 不做 |
 |---|---|---|
 | Controller | 接收請求、`@Valid` 驗證、呼叫 Service、回傳 DTO | 不寫商業邏輯，不直接接觸 Entity |
-| Service | 商業邏輯、`@Transactional`、權限檢查（是否為作者本人） | 不處理 HTTP 相關細節 |
+| Service | 商業邏輯、`@Transactional`、權限檢查（是否為作者本人或 `ADMIN`） | 不處理 HTTP 相關細節 |
 | Repository | 資料存取 | 不寫商業判斷 |
 | Mapper | Entity 與 DTO 之間的轉換 | — |
 
@@ -183,14 +184,27 @@ public class JpaConfig { ... }
 
 - **JWT 使用 Spring Security 內建的 OAuth2 Resource Server**：Token 的解析與驗證由框架的 Filter 負責，只需自行實作簽發（`JwtTokenService`），減少自行撰寫安全相關程式碼的風險
 - **演算法**：HS256；`sub` 為使用者 ID，`exp` 為簽發時間加上 `app.jwt.expiration`，不容許時間誤差
-- **無狀態**：停用 Session、CSRF、表單登入與 HTTP Basic；Token 由 `Authorization` header 傳送，不使用 Cookie，因此不需 CSRF 防護
-- **不需登入的路徑**：`POST /api/v1/auth/login`、`GET /actuator/health`，以及 Swagger（僅 `springdoc.api-docs.enabled=true` 時）；其他路徑一律需要登入
-- **登入 API 忽略請求帶來的 Token**：帶著過期 Token 仍可重新登入
+- **不使用 Session**：停用 Session、表單登入與 HTTP Basic；API 請求只驗證 JWT，不查詢資料庫
+- **CSRF**：停用 Spring Security 的 CSRF Token。Access Token 由 `Authorization` header 傳送，瀏覽器不會自動帶上；使用 cookie 的換發與登出 API 以 `SameSite=Strict` 防範
+- **不需登入的路徑**：`POST /api/v1/auth/login`、`/refresh`、`/logout`、`GET /actuator/health`，以及 Swagger（僅 `springdoc.api-docs.enabled=true` 時）；其他路徑一律需要登入
+- **登入、換發與登出 API 忽略請求帶來的 Access Token**：帶著過期的 Token 仍可使用
 - **降低以回應時間探測帳號的風險**：帳號不存在時仍執行一次 BCrypt 比對
 - **登入紀錄**：成功寫入 INFO log（使用者 ID 與來源 IP），失敗寫入 WARN log（來源 IP），不記錄 Email 與密碼；來源 IP 取自 nginx 設定的 `X-Forwarded-For`，nginx 以實際連線位址覆寫該 header，經由 nginx 的請求無法偽造來源 IP（直接連線至 backend 埠的請求不在此限，該埠僅供本機開發使用）。以 rootless Podman 執行時，埠轉發會遮住真實來源，記錄到的是容器的內部位址
-- **不區分角色**：所有登入者權限相同，文章的修改與刪除權限以「是否為作者本人」判斷
-- **金鑰檢查**：`JWT_SECRET` 未設定或不足 32 bytes 時啟動失敗；`prod` 使用範本或本機的預設金鑰時也會啟動失敗
+- **角色**：`ADMIN` 可編輯、刪除所有文章，`USER` 只能操作自己的文章；在 Service 層依資料庫目前的角色判斷，不寫入 JWT，角色變更後立即生效
+- **金鑰檢查**：`JWT_SECRET` 未設定或不足 32 bytes 時啟動失敗；`prod` 使用預設金鑰時也會啟動失敗
 - **401 / 403 回應**：`SecurityErrorHandler` 將 Spring Security 的例外轉交 `GlobalExceptionHandler`，與其他錯誤使用相同格式
+
+### Refresh Token
+
+API 規則見 [API.md — Token 規則](../API.md#token-規則)，以下為實作方式：
+
+- **產生與保存**：以 `SecureRandom` 產生 32 bytes 的隨機值，資料庫只保存 SHA-256 雜湊；隨機值長度足夠，無法以窮舉還原，不需使用 BCrypt
+- **同一次登入共用 `session_id`**：每次換發新增一筆，並將舊的標記為已使用；登出或偵測到重複使用時刪除整組，不影響其他瀏覽器的登入
+- **避免登出後仍留下有效的 Token**：換發與登出前先以悲觀鎖鎖定同一次登入的所有 Token，兩者同時發生時依序執行
+- **換發為單一交易**：途中發生未預期的錯誤時全部還原，原本的 Token 仍可使用；偵測到重複使用時雖然拋出 `BusinessException`，刪除仍會生效（`noRollbackFor`）
+- **換發時檢查使用者**：已刪除的使用者無法換發
+- **過期資料**：使用者登入時一併刪除其已過期的 Token，不需另外排程
+- **設定**：`app.refresh-token` 的 `expiration`（有效時間）、`reuse-grace`（使用後仍可再次換發的時間）、`cookie-secure`（是否只透過 HTTPS 傳送，`prod` 為開啟）；調整 `reuse-grace` 時須一併確認前端換發的逾時設定
 
 ---
 
@@ -200,7 +214,7 @@ public class JpaConfig { ... }
 - **組合查詢條件**：標題、狀態、建立日期各為一個 Specification，沒有值的條件自動忽略
 - **建立日期的時差**：API 接收年月日與時區，由後端換算為 UTC 範圍後查詢，並自動處理日光節約時間；起點為當天零點（含），終點為隔天零點（不含），不會遺漏當天最後一秒的資料
 - **模糊搜尋**：關鍵字中的 `%`、`_` 會跳脫為一般文字，避免搜尋 `%` 時列出所有資料
-- **編輯的檢查順序**：文章存在（404）→ 作者本人（403）→ 版本相同（409）
+- **編輯的檢查順序**：文章存在（404）→ 作者本人或 `ADMIN`（403）→ 版本相同（409）
 - **編輯與刪除前先鎖定文章**：以悲觀鎖讓同一篇文章的編輯與刪除依序執行，避免同時進行時發生死結
 - **樂觀鎖**：比對請求的 `version`，防止以舊內容覆蓋他人較新的修改；悲觀鎖只處理同時送出的請求，開啟編輯畫面後過一段時間才儲存的衝突仍需以版本號判斷
 - **目前登入者**：Controller 以 `@CurrentUserId` 取得 JWT 的使用者 ID 後傳入 Service，Service 不依賴 Spring Security
@@ -248,14 +262,14 @@ public class JpaConfig { ... }
 | Service 單元測試 | JUnit 5 + Mockito + AssertJ | 商業邏輯、權限判斷、例外情境 |
 | Controller 切片測試 | `@WebMvcTest` + MockMvc + spring-security-test | 參數驗證、狀態碼、回應格式、未登入回 401 |
 | Repository 測試 | `@DataJpaTest` + Testcontainers（PostgreSQL 18，與執行環境相同） | 搜尋與分頁查詢、Flyway migration 正確執行 |
-| 整合測試 | `@SpringBootTest` + Testcontainers | 完整流程：登入 → 新增 → 查詢 → 編輯 → 刪除 |
+| 整合測試 | `@SpringBootTest` + Testcontainers | 完整流程：登入 → 新增 → 查詢 → 編輯 → 刪除、Token 換發與登出、多人同時操作 |
 
 ### 覆蓋率
 
 - 使用 **JaCoCo** 產生 HTML 覆蓋率報表
 - 門檻：整體 **Line Coverage ≥ 80%**，未達標則建置失敗
 - 排除 `config`、`dto`、`entity` 等不含邏輯的類別、MapStruct 自動產生的 `*MapperImpl`，以及啟動類別
-- 測試 Profile（`test`）只執行 `db/migration`，**不載入 seed**；每個測試自行準備所需資料，結果不受 seed 內容影響；`LoginIntegrationTest` 例外，用於驗證 seed 帳號可以登入
+- 測試 Profile（`test`）只執行 `db/migration`，**不載入 seed**；每個測試自行準備所需資料，結果不受 seed 內容影響；`LoginIntegrationTest`、`RefreshTokenIntegrationTest` 例外，使用 seed 帳號驗證登入流程
 
 ### 使用 Podman 執行 Testcontainers
 
@@ -346,6 +360,15 @@ CREATE TABLE users (
 CREATE UNIQUE INDEX uk_users_email_active ON users (lower(email)) WHERE is_deleted = false;
 ```
 
+V5 新增角色欄位：
+
+```sql
+ALTER TABLE users
+    ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'USER'
+        CONSTRAINT ck_users_role CHECK (role IN ('ADMIN', 'USER'));
+```
+
+- `role` 預設為權限較小的 `USER`
 - `password_hash` 長度 100：BCrypt 雜湊固定 60 字元，保留未來更換演算法的空間
 - `is_deleted` 作為判斷依據；`delete_user`、`delete_datetime` 記錄刪除者與刪除時間
 - `ck_users_soft_delete` 確保三個欄位狀態一致，不會出現「已刪除但沒有刪除時間」等矛盾資料
@@ -407,6 +430,30 @@ CREATE INDEX idx_article_tags_tag_id ON article_tags (tag_id);
 - 關聯表不加稽核欄位：JPA `@ManyToMany` 不會自動填寫稽核欄位，若要加需將關聯表改為獨立 Entity，成本與效益不符
 - 刪除文章時自動刪除其關聯（`ON DELETE CASCADE`）
 
+#### refresh_tokens — Refresh Token
+
+```sql
+CREATE TABLE refresh_tokens (
+    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id          BIGINT       NOT NULL REFERENCES users (id),
+    session_id       UUID         NOT NULL,          -- 同一次登入換發的 Token 相同
+    token_hash       VARCHAR(64)  NOT NULL,          -- SHA-256 雜湊（十六進位）
+    expire_datetime  TIMESTAMPTZ  NOT NULL,
+    use_datetime     TIMESTAMPTZ,                    -- 換發時間，未使用為 NULL
+    create_user      BIGINT       NOT NULL,
+    create_datetime  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    update_user      BIGINT       NOT NULL,
+    update_datetime  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CONSTRAINT uk_refresh_tokens_token_hash UNIQUE (token_hash)
+);
+
+CREATE INDEX idx_refresh_tokens_user_id    ON refresh_tokens (user_id);
+CREATE INDEX idx_refresh_tokens_session_id ON refresh_tokens (session_id);
+```
+
+- 只保存雜湊值，資料庫外洩時無法直接取得可用的 Token
+- 登入與換發時尚未通過身分驗證，稽核使用者為 SYSTEM（`0`），所屬的使用者以 `user_id` 記錄
+
 ### Migration 規劃
 
 ```
@@ -414,7 +461,9 @@ src/main/resources/db/
 ├── migration/                     ← 所有環境都會執行
 │   ├── V1__create_users.sql
 │   ├── V2__create_articles.sql
-│   └── V3__create_tags.sql        （含 article_tags）
+│   ├── V3__create_tags.sql        （含 article_tags）
+│   ├── V4__create_refresh_tokens.sql
+│   └── V5__add_users_role.sql
 └── seed/                          ← 只有 local / dev / sit 會執行
     ├── R__01_seed_users.sql       （測試帳號）
     └── R__02_seed_articles.sql    （範例文章，讓分頁有資料可看）

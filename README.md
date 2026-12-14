@@ -6,15 +6,16 @@
 
 ## 技術選型
 
-| 面向 | 技術 |
+| 面向 | 技術與版本 |
 |---|---|
-| 前端 | Vue 3 |
-| 後端 | Java 21、Spring Boot 4.1 |
+| 前端 | Vue 3.5、TypeScript 5.9、Vite 8.4、Element Plus 2.14 |
+| 後端 | Java 21、Spring Boot 4.1.3、Spring Security 7.1、Hibernate 7.4 |
 | 資料庫 | PostgreSQL 18 |
-| Schema Migration | Flyway |
-| 容器 | Podman（相容 Docker），使用 Compose 一次啟動 |
+| Schema Migration | Flyway 12.4 |
+| 建置工具 | Maven 3.9（Maven Wrapper）、Node.js 26 |
+| 容器 | Podman 6.2 + podman-compose 1.6，或 Docker 29 + Docker Compose 5（兩者皆已實測） |
 
-> 詳細版本將於建置完成後補上。
+完整清單見 [backend/README.md](backend/README.md#技術選型)、[frontend/README.md](frontend/README.md#技術選型)。
 
 ---
 
@@ -24,7 +25,7 @@
 
 - 前端只負責畫面與互動，後端負責商業邏輯與資料存取
 - 雙方只透過 HTTP + JSON 溝通；API 以資源命名（如 `/articles`、`/articles/{id}`），並使用正確的 HTTP 方法與狀態碼
-- 後端不保存登入狀態（Stateless），方便日後水平擴展
+- 後端不使用 Session，API 請求只驗證 JWT，不需查詢登入狀態，方便日後水平擴展；只有換發 Token 與登出時才查詢資料庫
 - **以 OpenAPI 規格作為前後端的約定**：前端由 OpenAPI 自動產生型別，只依賴 HTTP 介面（路徑、方法、資料格式），不依賴後端的類別或方法命名；後端重構程式碼不會影響前端
 
 ### 2. 分層架構
@@ -53,15 +54,15 @@
   1. 前端表單驗證：即時提示，改善使用者體驗
   2. 後端 Bean Validation（`@Valid`）：真正擋住錯誤資料，因為前端可以被繞過
   3. 資料庫約束：最後一道防線
-- **身分驗證**：Spring Security + JWT，登入後核發 Token，之後每次請求都帶上
-- **權限**：文章只有作者本人能修改或刪除，在 Service 層檢查
+- **身分驗證**：Spring Security + JWT，登入後核發短效期的 Access Token，過期時以 Refresh Token 自動換發
+- **權限**：文章只有作者本人與 `ADMIN` 能修改或刪除，在 Service 層檢查
 - **不洩漏帳號資訊**：登入失敗一律回傳「帳號或密碼錯誤」，不區分帳號不存在或密碼錯誤，避免被用來探測帳號是否存在
 
 ### 5. 錯誤處理
 
 - **後端集中處理**：以 `@RestControllerAdvice` 統一處理所有例外，把自訂的業務例外對應到正確的狀態碼（400 / 401 / 403 / 404 / 409），並統一以 ProblemDetail（RFC 7807）格式回傳；欄位驗證錯誤會列出是哪個欄位、錯在哪裡
 - **前端集中處理**：以 Axios 攔截器統一處理錯誤回應
-  - 401 → 清除登入狀態，導回登入頁
+  - 401 → Token 過期時自動換發並重送請求；無法換發時清除登入狀態，導回登入頁
   - 403 → 提示沒有權限
   - 欄位錯誤 → 把錯誤訊息顯示在對應欄位上
   - 其他 → 顯示通用錯誤提示
@@ -71,7 +72,7 @@
 
 - **同一套程式碼，透過設定切換環境**：以 Spring Profile 區分 `local` / `dev` / `sit` / `prod`，不需修改程式碼
 - **單一變數統一環境**：Compose 以 `APP_ENV` 同時決定後端的 Spring Profile 與前端的打包模式，前後端不會使用不同的環境設定
-- **敏感資料不進版控**：DB 帳號密碼、JWT 金鑰等透過環境變數（`.env`）注入，僅提供 `.env.example` 範本
+- **敏感資料不進版控**：DB 帳號密碼、JWT 金鑰等透過環境變數注入；版控中的 `.env` 只含本機使用的預設值，其他環境的設定檔不提交
 - **開發工具預設關閉**：Swagger 預設關閉，只在 `local` / `dev` / `sit` 開啟，避免在正式環境暴露 API 細節
 - **測試資料與正式結構分開**：資料表結構的 migration 所有環境都會執行；測試帳號與範例文章只在 `local` / `dev` / `sit` 載入，正式環境不會有測試資料
 - **最小暴露**：容器之間透過 Compose 內部網路溝通；backend 與 db 的埠只綁定 `127.0.0.1`，僅供本機開發與除錯使用
@@ -112,9 +113,9 @@
 
 ### 請求流程（以查詢文章列表為例）
 
-1. 瀏覽器發出 `GET /api/v1/articles?keyword=vue&page=0`，Axios 自動在 header 加上 `Authorization: Bearer <token>`
+1. 瀏覽器發出 `GET /api/v1/articles?keyword=vue&page=1`，Axios 自動在 header 加上 `Authorization: Bearer <token>`
 2. nginx 將請求轉發給 backend
-3. Spring Security 的 JWT Filter 驗證 Token，通過後將目前使用者放入 SecurityContext
+3. Spring Security 驗證 Token 的簽章與有效時間，通過後將目前使用者放入 SecurityContext
 4. Controller → Service → Repository → PostgreSQL
 5. 成功回傳分頁結果；失敗回傳 ProblemDetail 格式的錯誤
 
@@ -122,13 +123,23 @@
 
 ```
 登入頁 ─ POST /api/v1/auth/login {email, password} ─► backend
-       ◄─ 200 { accessToken, user } ─ 以 BCrypt 比對密碼，成功即簽發 JWT
-Token 存入 localStorage → 之後每次請求都帶上
-Token 過期或無效 → 後端回 401 → 前端清除登入狀態，導回登入頁並提示「登入已逾時」
+       ◄─ 200 { accessToken, user } + Set-Cookie: refresh_token ─ 以 BCrypt 比對密碼，成功即簽發
+Access Token 存入 localStorage → 之後每次請求都帶上
+Access Token 過期 → 後端回 401 TOKEN_EXPIRED
+       → 前端自動呼叫 POST /api/v1/auth/refresh → 取得新的 Token → 重送原本的請求
+無法換發 → 前端清除登入狀態，導回登入頁並提示「登入已逾時，請重新登入」
+登出 ─ POST /api/v1/auth/logout ─► 該次登入的 Refresh Token 立即失效，並清除 cookie
 ```
 
-- JWT 有效時間 **30 分鐘**，可依環境於設定檔調整（`app.jwt.expiration`）
-- 目前不實作 Refresh Token（見「未來可擴充」）
+| | Access Token | Refresh Token |
+|---|---|---|
+| 有效時間 | 30 分鐘 | 從登入起算 9 小時，換發時不延長 |
+| 存放位置 | localStorage | `HttpOnly` cookie，JavaScript 無法讀取 |
+| 伺服器端 | 不保存 | 資料庫保存雜湊值 |
+
+- 有效時間可於設定檔調整（`app.jwt.expiration`、`app.refresh-token.expiration`）
+- Refresh Token 每次使用都會換新，舊的再被使用時視為外洩，該次登入立即失效
+- 詳細規則見 [API.md — Token 規則](API.md#token-規則)
 
 ### API 規範
 
@@ -167,7 +178,8 @@ PostgreSQL，資料表結構由 Flyway 管理。
 
 ```
 users 1 ──── N articles N ──── M tags
-                  （透過 article_tags 關聯）
+  │               （透過 article_tags 關聯）
+  └── 1 ──── N refresh_tokens
 ```
 
 | 資料表 | 說明 | 刪除方式 |
@@ -176,6 +188,7 @@ users 1 ──── N articles N ──── M tags
 | `articles` | 文章 | 硬刪除 |
 | `tags` | 標籤 | 硬刪除 |
 | `article_tags` | 文章與標籤的關聯 | 隨文章一併刪除 |
+| `refresh_tokens` | Refresh Token 的雜湊值 | 硬刪除（登出、外洩、過期時） |
 
 ### 設計重點
 
@@ -210,20 +223,23 @@ Vue 3 + TypeScript + Vite，搭配 Element Plus，採用先依技術分層、層
 
 ### 環境變數
 
-第一次啟動前，複製範本並修改其中的密碼與金鑰：
-
-```sh
-cp .env.example .env
-```
+根目錄的 `.env` 已包含本機使用的預設值，**clone 後可直接啟動，不需另外設定**。
 
 | 變數 | 說明 |
 |---|---|
 | `APP_ENV` | 執行環境（`dev` / `sit` / `prod`），同時決定後端 Spring Profile 與前端打包模式 |
 | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | 資料庫名稱、帳號、密碼 |
-| `JWT_SECRET` | JWT 簽章金鑰，至少 32 bytes；`prod` 不可使用範本的預設值 |
+| `JWT_SECRET` | JWT 簽章金鑰，至少 32 bytes；`prod` 不可使用 `.env` 的預設值 |
 
 - `APP_ENV` 由 `dev` / `sit` 改為 `prod` 時，須使用全新的資料庫（先執行 `podman compose down -v`，資料會一併刪除）：資料庫已含測試資料時，`prod` 會啟動失敗
-- `.env` 不進版控；未設定必要變數時，Compose 會直接報錯並停止
+- 修改 `POSTGRES_PASSWORD` 後，以開發模式啟動後端時須以環境變數 `SPRING_DATASOURCE_PASSWORD` 帶入相同的密碼；資料庫已建立時，密碼不會隨 `.env` 變更，須先執行 `podman compose down -v`（資料會一併刪除）
+- **部署至其他環境時不可使用預設的密碼與金鑰**：另建 `.env.<環境>`（如 `.env.prod`，不進版控），啟動時指定該檔案
+
+  ```sh
+  podman compose --env-file .env.prod up --build -d
+  ```
+
+- 未設定必要變數時，Compose 會直接報錯並停止
 
 ### 完整模式（一次啟動全部服務）
 
@@ -251,14 +267,21 @@ podman compose up -d db
 cd backend
 JAVA_HOME=$(/usr/libexec/java_home -v 21) ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 
-# 3. 啟動前端（http://localhost:9080）
+# 3. 另開終端機，啟動前端（http://localhost:9080）
 cd frontend
 npm ci
 npm run dev
 ```
 
 - 以 IntelliJ 啟動後端時，於 Run Configuration 設定 `Active profiles: local`（或 VM options `-Dspring.profiles.active=local`），JDK 選擇 21
-- `JAVA_HOME=$(/usr/libexec/java_home -v 21)` 為 macOS 寫法；其他系統請將 `JAVA_HOME` 指向 JDK 21
+- `JAVA_HOME=$(/usr/libexec/java_home -v 21)` 為 macOS 寫法；其他系統請將 `JAVA_HOME` 指向 JDK 21，Windows 使用 `mvnw.cmd`
+
+### 正式環境（HTTPS）
+
+`APP_ENV=prod` 時**必須透過 HTTPS 使用**：Compose 中的 nginx 只提供 HTTP，前面需有負責 HTTPS 的反向代理或負載平衡器。
+
+- 登入的密碼與 Token 由 HTTPS 加密傳輸，前端不另外加密密碼
+- Refresh Token 的 cookie 在 `prod` 設為 `Secure`，瀏覽器不會在 HTTP 連線保存，Access Token 過期後無法自動換發
 
 ## API 文件
 
@@ -267,16 +290,37 @@ npm run dev
 
 ## 測試帳號
 
-| Email | 密碼 |
-|---|---|
-| `admin@example.com` | `admin` |
-| `user@example.com` | `user` |
+| Email | 密碼 | 顯示名稱 | 角色 | 可編輯、刪除的文章 |
+|---|---|---|---|---|
+| `admin@example.com` | `admin` | Admin | `ADMIN` | 所有文章 |
+| `user1@example.com` | `user1` | 小明 | `USER` | 自己的文章（範例 8 篇） |
+| `user2@example.com` | `user2` | 小華 | `USER` | 自己的文章（範例 7 篇） |
 
+- 所有帳號都可以檢視全部文章與新增文章
 - 僅於 `local` / `dev` / `sit` 載入；`prod` 不載入測試資料，啟動後沒有可登入的帳號
 
 ## 補充說明
 
-> 待補（困難點）
+### 困難點與解決方式
+
+- **多人同時操作同一篇文章**：只用版本號時，編輯與刪除同時發生可能出現死結。改為編輯與刪除前先鎖定文章，依序執行；版本號則處理開啟編輯畫面一段時間後才儲存的衝突，提示使用者載入最新內容，或返回複製目前的輸入。
+- **自動換發 Token 的同步問題**：多個請求、多個分頁同時過期時，容易重複換發，或被誤判為 Token 外洩而登出。前端讓同時過期的請求共用一次換發，後端允許舊的 Refresh Token 在 10 秒內再次使用，前端的逾時與重試也配合此時間。
+- **日期篩選的時差**：資料庫以 UTC 儲存，使用者選的是當地日期，直接比對會差到一天。API 同時接收日期與時區，由後端換算為 UTC 範圍後查詢，並涵蓋日光節約時間。
+- **Spring Boot 4 的改版**：自動設定拆分為多個模組，許多 3.x 的寫法不能直接使用，例如只加入 `flyway-core` 時不會執行 migration。逐一確認新的 starter 與套件路徑，整理於 [backend/README.md](backend/README.md#spring-boot-4-注意事項)。
+
+### 額外功能
+
+以下為題目要求以外的功能：
+
+| 類別 | 功能 |
+|---|---|
+| 登入 | Refresh Token 自動換發、登出使伺服器端的登入失效、多個分頁同步登入狀態 |
+| 文章 | 依狀態與日期篩選、調整每頁筆數、檢視文章、多人編輯的衝突提示、放棄修改前確認 |
+| 標籤 | 輸入時提示既有標籤，不分大小寫 |
+| 權限 | 角色區分：`ADMIN` 可編輯、刪除所有文章，`USER` 只能操作自己的文章 |
+| 使用體驗 | 篩選條件同步至網址、全域 loading、支援手機版面 |
+| 維運 | 請求追蹤碼、健康檢查、多環境設定、CSP |
+| API 文件 | Swagger UI，前端型別由 OpenAPI 自動產生 |
 
 ### 取捨說明
 
@@ -286,12 +330,18 @@ npm run dev
   
   目前資料量小，PostgreSQL 也會選擇直接掃描全表，因此暫不建立。
 - **前端開發套件的 moderate 安全性警告**：`npm audit` 有 5 項 moderate 等級的警告，皆來自僅於開發與測試使用的套件（`@vue/test-utils` 的相依套件），不會打包進正式程式碼；唯一的修正方式是降版 `@vue/test-utils`，因此暫不處理。正式相依套件（`npm audit --omit=dev`）為 0 項。
-- **使用者被刪除後，既有 Token 在過期前仍有效**：驗證 Token 時不查詢資料庫，以維持無狀態；影響時間最長 30 分鐘。
-- **登出無法讓 Token 提前失效**：JWT 不保存在伺服器端，登出只是前端清除 Token；Token 在過期前若外洩仍可使用。以 30 分鐘的短效期降低風險，若需立即撤銷可加入 Token 黑名單（如 Redis）。
+- **Token 的存放位置**：localStorage 可被 JavaScript 讀取，網頁若遭植入惡意程式（XSS），其中的 Token 可能外洩；cookie 則需防範其他網站冒用（CSRF）。本專案依效期分開存放：
+  - Access Token 放在 localStorage：效期只有 30 分鐘，實作單純，重新整理後仍保持登入；由 `Authorization` header 傳送，文章 API 不受 CSRF 影響
+  - Refresh Token 放在 `HttpOnly` cookie：效期較長，不讓 JavaScript 讀取；以 `SameSite=Strict` 防範 CSRF，並以 `Path` 限制只傳送至認證 API
+  - 另以 CSP 限制只能載入與連線至本站資源，降低 XSS 的風險
+- **登出或刪除使用者後，既有的 Access Token 在過期前仍有效**：驗證 Access Token 時不查詢資料庫，影響時間最長 30 分鐘；Refresh Token 則立即失效，無法再換發。若需立即撤銷，可加入 Token 黑名單（如 Redis）。
+- **Refresh Token 使用後 10 秒內仍可再次使用**：讓多個分頁同時換發、或換發的回應遺失時不會被登出；代價是 Token 若在這 10 秒內被盜用，無法偵測。
+- **登出時無法連線至伺服器**：仍會清除瀏覽器的登入狀態並回到登入頁，但 cookie 無法由 JavaScript 清除，伺服器端的登入會保留至期滿。
 
 ### 未來可擴充
 
-- **Refresh Token**：目前 Access Token 有效 30 分鐘，逾時需重新登入；未來可加入 Refresh Token，在使用者持續操作時自動延長登入狀態
+- **選單 API**：側邊選單目前定義於前端；未來可由後端依使用者權限提供
+- **閒置登出**：目前登入後 9 小時內不需重新登入；未來可在閒置超過一段時間後自動登出
 - **登入嘗試次數限制**：目前不限制登入失敗次數，僅於 log 記錄失敗的來源 IP；未來可在連續失敗達上限時暫時鎖定帳號或限制來源 IP
 - **列表排序**：目前固定依建立時間由新到舊；未來可開放依標題、更新時間等欄位排序
 - **標籤管理**：標籤顯示第一次建立時的寫法，目前無法修改名稱；未來可加入修改、合併標籤的功能
