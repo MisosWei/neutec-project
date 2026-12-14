@@ -1,8 +1,11 @@
 package com.neutec.blog.admin.entity.user;
 
 import com.neutec.blog.admin.entity.BaseEntity;
+import com.neutec.blog.admin.enums.UserRole;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import lombok.Getter;
@@ -26,6 +29,10 @@ public class User extends BaseEntity {
 
     @Column(name = "display_name", nullable = false, length = 50)
     private String displayName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private UserRole role = UserRole.USER;
 
     @Column(name = "is_deleted", nullable = false)
     private boolean deleted;

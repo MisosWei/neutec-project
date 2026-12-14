@@ -18,6 +18,7 @@ import com.neutec.blog.admin.dto.auth.LoginResponseDto;
 import com.neutec.blog.admin.dto.auth.LoginUserDto;
 import com.neutec.blog.admin.dto.auth.RefreshTokenDto;
 import com.neutec.blog.admin.enums.ErrorCode;
+import com.neutec.blog.admin.enums.UserRole;
 import com.neutec.blog.admin.exception.BusinessException;
 import com.neutec.blog.admin.security.RefreshTokenCookie;
 import com.neutec.blog.admin.security.SecurityConfig;
@@ -58,7 +59,7 @@ class AuthControllerTest {
         when(authService.login(any(), any()))
                 .thenReturn(new AuthResultDto(
                         new LoginResponseDto(
-                                "token", "Bearer", 1800, new LoginUserDto(1L, "user@example.com", "User")),
+                                "token", "Bearer", 1800, new LoginUserDto(1L, "user@example.com", "User", UserRole.USER)),
                         new RefreshTokenDto(1, "refresh", Instant.now().plusSeconds(60))));
 
         login("{\"email\":\"user@example.com\",\"password\":\"secret\"}")
@@ -70,7 +71,8 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.expiresIn").value(1800))
                 .andExpect(jsonPath("$.user.id").value(1))
                 .andExpect(jsonPath("$.user.email").value("user@example.com"))
-                .andExpect(jsonPath("$.user.displayName").value("User"));
+                .andExpect(jsonPath("$.user.displayName").value("User"))
+                .andExpect(jsonPath("$.user.role").value("USER"));
 
         assertThat(output).contains("Login succeeded: userId=1 ip=127.0.0.1");
     }

@@ -38,22 +38,22 @@ public interface IArticleService {
     ArticleDetailDto create(ArticleCreateRequestDto request, long userId);
 
     /**
-     * 編輯文章；僅限作者本人，且版本須與目前相同。
+     * 編輯文章；僅限作者本人或 ADMIN，且版本須與目前相同。
      *
      * @param id 文章 ID
      * @param request 修改後的內容與版本號
      * @param userId 目前登入者的使用者 ID
      * @return 更新後的文章
-     * @throws BusinessException 文章不存在、不是作者本人，或版本不同
+     * @throws BusinessException 文章不存在、沒有權限，或版本不同
      */
     ArticleDetailDto update(long id, ArticleUpdateRequestDto request, long userId);
 
     /**
-     * 刪除文章；僅限作者本人。
+     * 刪除文章；僅限作者本人或 ADMIN。
      *
      * @param id 文章 ID
      * @param userId 目前登入者的使用者 ID
-     * @throws BusinessException 文章不存在，或不是作者本人
+     * @throws BusinessException 文章不存在，或沒有權限
      */
     void delete(long id, long userId);
 }

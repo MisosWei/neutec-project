@@ -56,6 +56,7 @@ class LoginIntegrationTest {
                 .andExpect(jsonPath("$.expiresIn").value(1800))
                 .andExpect(jsonPath("$.user.email").value("admin@example.com"))
                 .andExpect(jsonPath("$.user.displayName").value("Admin"))
+                .andExpect(jsonPath("$.user.role").value("ADMIN"))
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -83,7 +84,8 @@ class LoginIntegrationTest {
     void otherSeedAccountsCanLogin() throws Exception {
         login(post("/api/v1/auth/login"), "user1@example.com", "user1")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.user.displayName").value("小明"));
+                .andExpect(jsonPath("$.user.displayName").value("小明"))
+                .andExpect(jsonPath("$.user.role").value("USER"));
         login(post("/api/v1/auth/login"), "user2@example.com", "user2")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.displayName").value("小華"));

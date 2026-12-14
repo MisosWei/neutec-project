@@ -17,6 +17,7 @@ import com.neutec.blog.admin.dto.auth.LoginUserDto;
 import com.neutec.blog.admin.dto.auth.RefreshTokenDto;
 import com.neutec.blog.admin.entity.user.User;
 import com.neutec.blog.admin.enums.ErrorCode;
+import com.neutec.blog.admin.enums.UserRole;
 import com.neutec.blog.admin.exception.BusinessException;
 import com.neutec.blog.admin.mapper.user.IUserMapper;
 import com.neutec.blog.admin.repository.user.IUserRepository;
@@ -63,7 +64,7 @@ class AuthServiceImplTest {
     @Test
     void login_returnsTokenAndUser() {
         User user = user();
-        LoginUserDto loginUser = new LoginUserDto(1L, EMAIL, "User");
+        LoginUserDto loginUser = new LoginUserDto(1L, EMAIL, "User", UserRole.USER);
         RefreshTokenDto refreshToken = new RefreshTokenDto(1, "refresh", Instant.EPOCH);
         when(userRepository.findActiveByEmail(EMAIL)).thenReturn(Optional.of(user));
         when(refreshTokenService.issue(1)).thenReturn(refreshToken);

@@ -10,6 +10,7 @@ import com.neutec.blog.admin.entity.article.Article;
 import com.neutec.blog.admin.entity.tag.Tag;
 import com.neutec.blog.admin.entity.user.User;
 import com.neutec.blog.admin.enums.ErrorCode;
+import com.neutec.blog.admin.enums.UserRole;
 import com.neutec.blog.admin.exception.BusinessException;
 import com.neutec.blog.admin.mapper.article.IArticleMapper;
 import com.neutec.blog.admin.repository.article.ArticleSpecifications;
@@ -92,18 +93,18 @@ public class ArticleServiceImpl implements IArticleService {
     }
 
     /**
-     * 鎖定文章並檢查作者與版本後，更新內容並取代標籤。
+     * 鎖定文章並檢查權限與版本後，更新內容並取代標籤。
      *
      * @param id 文章 ID
      * @param request 修改後的內容與版本號
      * @param userId 目前登入者的使用者 ID
      * @return 更新後的文章
-     * @throws BusinessException 文章不存在、不是作者本人，或版本不同
+     * @throws BusinessException 文章不存在、沒有權限，或版本不同
      */
     @Override
     @Transactional
     public ArticleDetailDto update(long id, ArticleUpdateRequestDto request, long userId) {
-        Article article = lockOwnArticle(id, userId);
+        Article article = lockEditableArticle(id, userId);
         if (!article.getVersion().equals(request.getVersion())) {
             throw new BusinessException(ErrorCode.ARTICLE_VERSION_CONFLICT);
         }
@@ -116,33 +117,46 @@ public class ArticleServiceImpl implements IArticleService {
     }
 
     /**
-     * 鎖定文章並檢查作者後刪除。
+     * 鎖定文章並檢查權限後刪除。
      *
      * @param id 文章 ID
      * @param userId 目前登入者的使用者 ID
-     * @throws BusinessException 文章不存在，或不是作者本人
+     * @throws BusinessException 文章不存在，或沒有權限
      */
     @Override
     @Transactional
     public void delete(long id, long userId) {
-        articleRepository.delete(lockOwnArticle(id, userId));
+        articleRepository.delete(lockEditableArticle(id, userId));
     }
 
     /**
-     * 取得並鎖定作者本人的文章。
+     * 取得並鎖定可以編輯、刪除的文章；僅限作者本人或 ADMIN。
      *
      * @param id 文章 ID
      * @param userId 目前登入者的使用者 ID
      * @return 已鎖定的文章
-     * @throws BusinessException 文章不存在，或不是作者本人
+     * @throws BusinessException 文章不存在，或沒有權限
      */
-    private Article lockOwnArticle(long id, long userId) {
+    private Article lockEditableArticle(long id, long userId) {
         Article article = articleRepository
                 .findByIdForUpdate(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ARTICLE_NOT_FOUND));
-        if (article.getAuthor().getId() != userId) {
+        if (article.getAuthor().getId() != userId && !isAdmin(userId)) {
             throw new BusinessException(ErrorCode.ARTICLE_FORBIDDEN);
         }
         return article;
+    }
+
+    /**
+     * 使用者是否為 ADMIN；依資料庫目前的角色判斷。
+     *
+     * @param userId 使用者 ID
+     * @return 是否為 ADMIN；使用者不存在或已刪除時為 false
+     */
+    private boolean isAdmin(long userId) {
+        return userRepository
+                .findByIdAndDeletedFalse(userId)
+                .filter(user -> user.getRole() == UserRole.ADMIN)
+                .isPresent();
     }
 }

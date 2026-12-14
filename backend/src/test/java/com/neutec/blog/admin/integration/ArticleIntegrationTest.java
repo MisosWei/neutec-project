@@ -146,6 +146,24 @@ class ArticleIntegrationTest {
     }
 
     @Test
+    void admin_canChangeArticlesOfOthers_withoutBecomingTheAuthor() throws Exception {
+        long id = create(alice, "t", "[]");
+        jdbcTemplate.update("UPDATE users SET role = 'ADMIN' WHERE email = 'Bob@example.com'");
+
+        as(bob, update(id, "changed", "[]", 0))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("changed"))
+                .andExpect(jsonPath("$.author.displayName").value("Alice"));
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT u.email FROM articles a JOIN users u ON u.id = a.update_user WHERE a.id = ?",
+                        String.class,
+                        id))
+                .isEqualTo("Bob@example.com");
+
+        as(bob, delete(PATH + "/" + id)).andExpect(status().isNoContent());
+    }
+
+    @Test
     void otherUser_canReadDraftButNotChangeIt() throws Exception {
         long id = create(alice, "t", "[]");
 
