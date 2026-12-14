@@ -21,6 +21,7 @@ const visible = ref(true)
 const article = ref<ArticleDetail>()
 const loadingVisible = useSmoothLoading(() => !article.value)
 
+/** 取得文章；文章已不存在時關閉視窗 */
 const load = async () => {
   try {
     article.value = await getArticle(articleId)
@@ -49,9 +50,7 @@ void load()
         <p class="article__meta">
           <ArticleStatusTag :status="article.status" />
           <span>{{ article.author.displayName }}</span>
-          <time :datetime="article.createDatetime">{{
-            formatDateTime(article.createDatetime)
-          }}</time>
+          <span>{{ formatDateTime(article.createDatetime) }}</span>
         </p>
         <p class="article__content">{{ article.content }}</p>
         <p v-if="article.tags.length" class="article__tags">

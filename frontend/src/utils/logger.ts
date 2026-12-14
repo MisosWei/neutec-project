@@ -9,6 +9,7 @@ const isEnabled = (level: Level): boolean => {
   return LEVELS.indexOf(level) >= LEVELS.indexOf(import.meta.env.VITE_LOG_LEVEL)
 }
 
+/** 依層級輸出訊息至瀏覽器的 console */
 export const logger = {
   debug: (...args: unknown[]) => isEnabled('DEBUG') && console.debug(...args),
   info: (...args: unknown[]) => isEnabled('INFO') && console.info(...args),

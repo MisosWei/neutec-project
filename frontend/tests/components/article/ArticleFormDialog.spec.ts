@@ -117,6 +117,7 @@ describe('ArticleFormDialog', () => {
 
     const info = document.querySelector('.info')!.textContent
     expect(info).toContain('作者Admin')
+    expect(document.querySelector('.el-form')!.lastElementChild!.classList).toContain('info')
     expect(info).toContain(formatDateTime('2026-12-10T05:30:00Z'))
 
     await fill('title', '新標題')

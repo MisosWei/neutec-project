@@ -8,7 +8,7 @@ import { http } from '@/services/http/http-service'
 
 const PATH = '/articles'
 
-/** 依標題搜尋文章 */
+/** 依標題、狀態與建立日期搜尋文章，分頁回傳 */
 export const searchArticles = async (params: ArticleSearchParams): Promise<ArticlePage> => {
   const { data } = await http.get<ArticlePage>(PATH, { params })
   return data

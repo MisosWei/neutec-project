@@ -9,8 +9,10 @@ const model = defineModel<string[]>({ required: true })
 
 const keyword = ref('')
 
+/** 是否為相同的標籤，不分大小寫 */
 const isSame = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
+/** 標籤是否已加入 */
 const isAdded = (name: string) => model.value.some((tag) => isSame(tag, name))
 
 /** 查詢既有標籤，失敗時視為沒有符合的標籤 */
@@ -43,6 +45,7 @@ const add = async (input: string) => {
   }
 }
 
+/** 移除標籤 */
 const remove = (name: string) => {
   model.value = model.value.filter((tag) => tag !== name)
 }

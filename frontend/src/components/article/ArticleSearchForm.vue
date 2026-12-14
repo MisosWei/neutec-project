@@ -18,6 +18,7 @@ watch(
   { immediate: true },
 )
 
+/** 送出篩選條件 */
 const submit = () => {
   const { keyword, status, from, to } = form.value
   // 元件清除時的值為 null 或 undefined
@@ -29,15 +30,19 @@ const submit = () => {
   })
 }
 
+/** 清除所有條件並重新搜尋 */
 const reset = () => {
   form.value = { ...EMPTY_FILTERS }
   submit()
 }
 
+/** 當地日期零點的時間值 */
 const toTime = (date: string) => new Date(`${date}T00:00:00`).getTime()
 
+/** 是否晚於結束日 */
 const isAfterEnd = (date: Date) => Boolean(form.value.to) && date.getTime() > toTime(form.value.to)
 
+/** 是否早於起始日 */
 const isBeforeStart = (date: Date) =>
   Boolean(form.value.from) && date.getTime() < toTime(form.value.from)
 </script>

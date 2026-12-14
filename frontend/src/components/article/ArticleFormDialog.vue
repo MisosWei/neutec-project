@@ -2,13 +2,9 @@
 import { toTypedSchema } from '@vee-validate/yup'
 import { useForm } from 'vee-validate'
 import { computed, ref } from 'vue'
+import { array, mixed, object, string } from 'yup'
 
 import type { ArticleDetail } from '@/api/types/article'
-import {
-  articleFormSchema,
-  CONTENT_MAX_LENGTH,
-  TITLE_MAX_LENGTH,
-} from '@/components/article/article-form.schema'
 import TagInput from '@/components/article/TagInput.vue'
 import { useSmoothLoading } from '@/composables/use-smooth-loading'
 import { ARTICLE_STATUS_LABELS, ArticleStatus } from '@/enums/article-status'
@@ -17,6 +13,33 @@ import { createArticle, getArticle, updateArticle } from '@/services/article-ser
 import { ApiError } from '@/services/http/api-error'
 import { formatDateTime } from '@/utils/datetime'
 import { validateOnBlur } from '@/utils/form-field'
+
+const TITLE_MAX_LENGTH = 100
+const CONTENT_MAX_LENGTH = 10_000
+const TAG_MAX_COUNT = 10
+const TAG_MAX_LENGTH = 50
+
+// 須與 API.md「欄位驗證規則」一致
+const articleFormSchema = object({
+  title: string()
+    .trim()
+    .required('請輸入標題')
+    .max(TITLE_MAX_LENGTH, `標題不可超過 ${TITLE_MAX_LENGTH} 字`),
+  content: string()
+    .required('請輸入內容')
+    .test('not-blank', '請輸入內容', (value) => value.trim() !== '')
+    .max(CONTENT_MAX_LENGTH, `內容不可超過 ${CONTENT_MAX_LENGTH} 字`),
+  tags: array()
+    .of(
+      string()
+        .trim()
+        .required('標籤不可為空')
+        .max(TAG_MAX_LENGTH, `標籤不可超過 ${TAG_MAX_LENGTH} 字`),
+    )
+    .max(TAG_MAX_COUNT, `標籤最多 ${TAG_MAX_COUNT} 個`)
+    .required(),
+  status: mixed<ArticleStatus>().oneOf(Object.values(ArticleStatus)).required('請選擇發佈狀態'),
+})
 
 /** articleId 為 null 時新增文章，否則編輯該文章 */
 const { articleId } = defineProps<{ articleId: number | null }>()
@@ -77,11 +100,13 @@ const load = async (id: number) => {
   }
 }
 
+/** 文章無法編輯時關閉視窗 */
 const closeAsUnavailable = () => {
   visible.value = false
   emit('unavailable')
 }
 
+/** 驗證通過後新增或更新文章 */
 const onSubmit = handleSubmit(async (values) => {
   try {
     if (article.value) {
@@ -100,6 +125,7 @@ const onSubmit = handleSubmit(async (values) => {
   emit('saved')
 })
 
+/** 依錯誤代碼處理儲存失敗 */
 const handleError = async (error: unknown) => {
   if (!(error instanceof ApiError)) {
     throw error
@@ -171,20 +197,6 @@ if (articleId !== null) {
     @closed="emit('closed')"
   >
     <el-form v-loading="loadingVisible" label-position="top" novalidate @submit.prevent="onSubmit">
-      <dl v-if="article" class="info">
-        <div>
-          <dt>作者</dt>
-          <dd>{{ article.author.displayName }}</dd>
-        </div>
-        <div>
-          <dt>建立時間</dt>
-          <dd>
-            <time :datetime="article.createDatetime">{{
-              formatDateTime(article.createDatetime)
-            }}</time>
-          </dd>
-        </div>
-      </dl>
       <el-form-item label="標題" :error="errors.title" required>
         <el-input v-model="title" v-bind="titleAttrs" name="title" />
         <span class="counter" :class="{ 'is-over': titleLength > TITLE_MAX_LENGTH }">
@@ -213,6 +225,16 @@ if (articleId !== null) {
           </el-radio>
         </el-radio-group>
       </el-form-item>
+      <div v-if="article" class="info">
+        <div>
+          <span class="info__label">作者</span>
+          <span class="info__value">{{ article.author.displayName }}</span>
+        </div>
+        <div>
+          <span class="info__label">建立時間</span>
+          <span class="info__value">{{ formatDateTime(article.createDatetime) }}</span>
+        </div>
+      </div>
     </el-form>
     <template #footer>
       <el-button :disabled="isSubmitting" @click="requestClose">取消</el-button>
@@ -228,10 +250,6 @@ if (articleId !== null) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 32px;
-  padding: 10px 14px;
-  margin: 0 0 18px;
-  background: #f5f7f9;
-  border-radius: var(--el-border-radius-base);
 }
 
 .info div {
@@ -239,12 +257,11 @@ if (articleId !== null) {
   gap: 8px;
 }
 
-.info dt {
+.info__label {
   color: var(--el-text-color-secondary);
 }
 
-.info dd {
-  margin: 0;
+.info__value {
   color: var(--el-text-color-primary);
   overflow-wrap: anywhere;
 }

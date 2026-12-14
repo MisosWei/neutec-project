@@ -1,3 +1,4 @@
+<!-- 登入頁 -->
 <script setup lang="ts">
 import { toTypedSchema } from '@vee-validate/yup'
 import { useForm } from 'vee-validate'
@@ -36,6 +37,7 @@ const { defineField, errors, handleSubmit, isSubmitting, setFieldError } = useFo
 const [email, emailAttrs] = defineField('email', validateOnBlur)
 const [password, passwordAttrs] = defineField('password', validateOnBlur)
 
+/** 登入後前往原本的頁面，沒有時前往首頁 */
 const onSubmit = handleSubmit(async (values) => {
   loginError.value = ''
   try {
@@ -48,6 +50,7 @@ const onSubmit = handleSubmit(async (values) => {
   await router.replace(safeRedirect(route.query.redirect))
 })
 
+/** 顯示登入失敗的訊息與欄位錯誤 */
 const showError = (error: unknown) => {
   if (!(error instanceof ApiError)) {
     throw error

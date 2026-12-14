@@ -1,3 +1,4 @@
+<!-- 登入後的共用版面：頁首、側邊選單與頁面內容 -->
 <script setup lang="ts">
 import { Expand } from '@element-plus/icons-vue'
 import { ref } from 'vue'

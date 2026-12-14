@@ -1,3 +1,4 @@
+<!-- 文章列表頁：搜尋、檢視、新增、編輯、刪除文章 -->
 <script setup lang="ts">
 import { defineAsyncComponent, ref } from 'vue'
 
@@ -20,6 +21,7 @@ const ArticleViewDialog = defineAsyncComponent(
   () => import('@/components/article/ArticleViewDialog.vue'),
 )
 
+/** 開啟中的視窗，表單的 id 為 null 時代表新增 */
 type OpenedDialog = { type: 'view'; id: number } | { type: 'form'; id: number | null }
 
 const auth = useAuthStore()
@@ -40,11 +42,13 @@ const loadingVisible = useSmoothLoading(loading)
 
 const dialog = ref<OpenedDialog | null>(null)
 
+/** 是否為目前登入者的文章 */
 const isOwn = (article: ArticleListItem) => article.author.id === auth.user?.id
 
 /** 新增後回到沒有篩選的第一頁，編輯後留在目前的頁面 */
 const onSaved = (id: number | null) => (id === null ? search(EMPTY_FILTERS) : reload())
 
+/** 確認後刪除文章，並重新查詢列表 */
 const confirmDelete = async (article: ArticleListItem) => {
   try {
     await ElMessageBox.confirm(`確定要刪除「${article.title}」嗎？刪除後無法復原。`, '刪除文章', {
@@ -84,7 +88,12 @@ const confirmDelete = async (article: ArticleListItem) => {
       <el-table v-loading="loadingVisible" :data="articles" row-key="id">
         <el-table-column label="標題" min-width="240">
           <template #default="{ row }">
-            <el-button class="title" link @click="dialog = { type: 'view', id: row.id }">
+            <el-button
+              class="title"
+              type="primary"
+              link
+              @click="dialog = { type: 'view', id: row.id }"
+            >
               {{ row.title }}
             </el-button>
           </template>
@@ -97,9 +106,9 @@ const confirmDelete = async (article: ArticleListItem) => {
         <el-table-column prop="author.displayName" label="作者" width="140" />
         <el-table-column label="建立時間" width="190">
           <template #default="{ row }">
-            <time class="datetime" :datetime="row.createDatetime">
+            <span class="datetime">
               {{ formatDateTime(row.createDatetime) }}
-            </time>
+            </span>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="130">
@@ -175,14 +184,12 @@ const confirmDelete = async (article: ArticleListItem) => {
 .title {
   height: auto;
   line-height: 1.5;
-  color: var(--el-text-color-primary);
   text-align: left;
   white-space: normal;
 }
 
 .title:hover,
 .title:focus-visible {
-  color: var(--el-color-primary);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
