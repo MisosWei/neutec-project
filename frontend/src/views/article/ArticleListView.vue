@@ -42,8 +42,8 @@ const loadingVisible = useSmoothLoading(loading)
 
 const dialog = ref<OpenedDialog | null>(null)
 
-/** 是否為目前登入者的文章 */
-const isOwn = (article: ArticleListItem) => article.author.id === auth.user?.id
+/** 目前登入者是否可以編輯、刪除文章：作者本人或 ADMIN */
+const canEdit = (article: ArticleListItem) => auth.isAdmin || article.author.id === auth.user?.id
 
 /** 新增後回到沒有篩選的第一頁，編輯後留在目前的頁面 */
 const onSaved = (id: number | null) => (id === null ? search(EMPTY_FILTERS) : reload())
@@ -113,7 +113,7 @@ const confirmDelete = async (article: ArticleListItem) => {
         </el-table-column>
         <el-table-column label="操作" width="130">
           <template #default="{ row }">
-            <template v-if="isOwn(row as ArticleListItem)">
+            <template v-if="canEdit(row as ArticleListItem)">
               <el-button link type="primary" @click="dialog = { type: 'form', id: row.id }">
                 編輯
               </el-button>

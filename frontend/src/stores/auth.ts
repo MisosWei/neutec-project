@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 
 import type { AuthUser } from '@/api/types/auth'
 import { STORAGE_KEYS } from '@/consts/storage-keys'
+import { UserRole } from '@/enums/user-role'
 
 /** 登入狀態 */
 export interface AuthSession {
@@ -17,7 +18,8 @@ const isAuthSession = (value: unknown): value is AuthSession => {
     typeof session?.accessToken === 'string' &&
     typeof session.user?.id === 'number' &&
     typeof session.user.email === 'string' &&
-    typeof session.user.displayName === 'string'
+    typeof session.user.displayName === 'string' &&
+    Object.values(UserRole).includes(session.user.role)
   )
 }
 
@@ -38,6 +40,7 @@ export const useAuthStore = defineStore('auth', () => {
   const token = computed(() => session.value?.accessToken ?? null)
   const user = computed(() => session.value?.user ?? null)
   const isLoggedIn = computed(() => session.value !== null)
+  const isAdmin = computed(() => user.value?.role === UserRole.ADMIN)
 
   /** 保存登入狀態 */
   const setSession = (value: AuthSession) => {
@@ -56,5 +59,5 @@ export const useAuthStore = defineStore('auth', () => {
     session.value = readSession()
   }
 
-  return { token, user, isLoggedIn, setSession, clearSession, syncFromStorage }
+  return { token, user, isLoggedIn, isAdmin, setSession, clearSession, syncFromStorage }
 })

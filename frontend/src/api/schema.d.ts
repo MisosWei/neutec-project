@@ -156,6 +156,7 @@ export interface components {
             email?: string;
             displayName?: string;
             /** @enum {string} */
+            role?: "ADMIN" | "USER";
         };
         LoginRequestDto: {
             /** Format: email */

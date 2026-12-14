@@ -34,12 +34,17 @@ describe('auth store', () => {
     expect(localStorage.getItem(STORAGE_KEYS.AUTH)).toBeNull()
   })
 
-  it.each(['{broken', 'null', '[]', '"x"', '{"accessToken":"t"}', '{"accessToken":"t","user":{}}'])(
-    'treats corrupted storage %s as logged out',
-    (value) => {
-      localStorage.setItem(STORAGE_KEYS.AUTH, value)
+  it.each([
+    '{broken',
+    'null',
+    '[]',
+    '"x"',
+    '{"accessToken":"t"}',
+    '{"accessToken":"t","user":{}}',
+    '{"accessToken":"t","user":{"id":1,"email":"a","displayName":"a","role":"X"}}',
+  ])('treats corrupted storage %s as logged out', (value) => {
+    localStorage.setItem(STORAGE_KEYS.AUTH, value)
 
-      expect(useAuthStore().isLoggedIn).toBe(false)
-    },
-  )
+    expect(useAuthStore().isLoggedIn).toBe(false)
+  })
 })

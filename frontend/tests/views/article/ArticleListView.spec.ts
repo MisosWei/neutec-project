@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, type Router } from 'vue-router'
 
+import { UserRole } from '@/enums/user-role'
 import { createAppRouter } from '@/router/main-routes'
 import { useAuthStore } from '@/stores/auth'
 import ArticleListView from '@/views/article/ArticleListView.vue'
@@ -41,10 +42,10 @@ describe('ArticleListView', () => {
       }),
     )
 
-  const open = async (path = '/articles') => {
+  const open = async (path = '/articles', session = createSession()) => {
     const pinia = createPinia()
     setActivePinia(pinia)
-    useAuthStore().setSession(createSession())
+    useAuthStore().setSession(session)
     router = createAppRouter(createMemoryHistory())
     await router.push(path)
     wrapper = mount(ArticleListView, {
@@ -77,6 +78,18 @@ describe('ArticleListView', () => {
     expect(rows[1]!.text()).toContain('User')
     expect(rows[1]!.text()).not.toContain('編輯')
     expect(rows[1]!.text()).not.toContain('刪除')
+  })
+
+  it('allows an admin to change all articles', async () => {
+    respond(() => createPage([createListItem(1), createListItem(2, 2)]))
+
+    await open('/articles', createSession('token', UserRole.ADMIN))
+    await waitForText('文章 2')
+
+    for (const row of wrapper.findAll('.el-table__body tbody tr')) {
+      expect(row.text()).toContain('編輯')
+      expect(row.text()).toContain('刪除')
+    }
   })
 
   it('restores the search from the url', async () => {
