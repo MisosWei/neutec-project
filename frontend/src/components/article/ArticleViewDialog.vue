@@ -3,6 +3,7 @@ import { ref } from 'vue'
 
 import type { ArticleDetail } from '@/api/types/article'
 import ArticleStatusTag from '@/components/article/ArticleStatusTag.vue'
+import { useSmoothLoading } from '@/composables/use-smooth-loading'
 import { getArticle } from '@/services/article-service'
 import { ApiError } from '@/services/http/api-error'
 import { formatDateTime } from '@/utils/datetime'
@@ -18,6 +19,7 @@ const emit = defineEmits<{
 
 const visible = ref(true)
 const article = ref<ArticleDetail>()
+const loadingVisible = useSmoothLoading(() => !article.value)
 
 const load = async () => {
   try {
@@ -42,7 +44,7 @@ void load()
     width="640px"
     @closed="emit('closed')"
   >
-    <div v-loading="!article" class="article">
+    <div v-loading="loadingVisible" class="article">
       <template v-if="article">
         <p class="article__meta">
           <ArticleStatusTag :status="article.status" />

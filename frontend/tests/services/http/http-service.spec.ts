@@ -7,6 +7,7 @@ import { STORAGE_KEYS } from '@/consts/storage-keys'
 import { ApiError } from '@/services/http/api-error'
 import { http } from '@/services/http/http-service'
 import { useAuthStore } from '@/stores/auth'
+import { useLoadingStore } from '@/stores/loading'
 
 import { createSession } from '../../support/auth'
 
@@ -83,6 +84,25 @@ describe('http service', () => {
     await getError()
 
     expect(useAuthStore().token).toBe('new-token')
+  })
+
+  it('counts requests as loading until they finish, except skipped ones', async () => {
+    const loading = useLoadingStore()
+    const counts: number[] = []
+    server.use(
+      mock.get('*/api/v1/test', () => {
+        counts.push(loading.pending)
+        return HttpResponse.json({})
+      }),
+    )
+
+    await http.get('/test')
+    await http.get('/test', { skipLoading: true })
+    server.use(mock.get('*/api/v1/test', () => HttpResponse.error()))
+    await getError()
+
+    expect(counts).toEqual([1, 0])
+    expect(loading.pending).toBe(0)
   })
 
   it('passes field errors to the caller without a message', async () => {

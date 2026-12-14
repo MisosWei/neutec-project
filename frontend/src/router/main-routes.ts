@@ -25,9 +25,11 @@ const loginRoute = (path: string) => ({ name: RouteName.LOGIN, query: { redirect
 /** 建立 router 與路由守衛 */
 export const createAppRouter = (history: RouterHistory): Router => {
   const router = createRouter({ history, routes: staticRoutes })
+  let finishLoading = () => {}
 
   router.beforeEach(async (to) => {
-    useLoadingStore().show()
+    finishLoading()
+    finishLoading = useLoadingStore().start()
     const auth = useAuthStore()
 
     if (to.name === RouteName.LOGIN && auth.isLoggedIn) {
@@ -47,8 +49,8 @@ export const createAppRouter = (history: RouterHistory): Router => {
     }
   })
 
-  router.afterEach(() => useLoadingStore().hide())
-  router.onError(() => useLoadingStore().hide())
+  router.afterEach(() => finishLoading())
+  router.onError(() => finishLoading())
 
   return router
 }

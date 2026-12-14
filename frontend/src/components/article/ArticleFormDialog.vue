@@ -10,6 +10,7 @@ import {
   TITLE_MAX_LENGTH,
 } from '@/components/article/article-form.schema'
 import TagInput from '@/components/article/TagInput.vue'
+import { useSmoothLoading } from '@/composables/use-smooth-loading'
 import { ARTICLE_STATUS_LABELS, ArticleStatus } from '@/enums/article-status'
 import { ErrorCode } from '@/enums/error-code'
 import { createArticle, getArticle, updateArticle } from '@/services/article-service'
@@ -31,6 +32,7 @@ const emit = defineEmits<{
 
 const visible = ref(true)
 const loading = ref(false)
+const loadingVisible = useSmoothLoading(loading)
 /** 編輯中的文章，新增時為 undefined */
 const article = ref<ArticleDetail>()
 
@@ -168,7 +170,7 @@ if (articleId !== null) {
     :close-on-click-modal="false"
     @closed="emit('closed')"
   >
-    <el-form v-loading="loading" label-position="top" novalidate @submit.prevent="onSubmit">
+    <el-form v-loading="loadingVisible" label-position="top" novalidate @submit.prevent="onSubmit">
       <dl v-if="article" class="info">
         <div>
           <dt>作者</dt>

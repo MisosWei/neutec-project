@@ -6,6 +6,7 @@ import ArticleSearchForm from '@/components/article/ArticleSearchForm.vue'
 import ArticleStatusTag from '@/components/article/ArticleStatusTag.vue'
 import ListPagination from '@/components/common/ListPagination.vue'
 import { EMPTY_FILTERS, useArticleList } from '@/composables/use-article-list'
+import { useSmoothLoading } from '@/composables/use-smooth-loading'
 import { deleteArticle } from '@/services/article-service'
 import { ApiError } from '@/services/http/api-error'
 import { useAuthStore } from '@/stores/auth'
@@ -35,6 +36,7 @@ const {
   changeSize,
   reload,
 } = useArticleList()
+const loadingVisible = useSmoothLoading(loading)
 
 const dialog = ref<OpenedDialog | null>(null)
 
@@ -79,7 +81,7 @@ const confirmDelete = async (article: ArticleListItem) => {
       <ArticleSearchForm :filters="filters" @search="search" />
       <br />
 
-      <el-table v-loading="loading" :data="articles" row-key="id">
+      <el-table v-loading="loadingVisible" :data="articles" row-key="id">
         <el-table-column label="標題" min-width="240">
           <template #default="{ row }">
             <el-button class="title" link @click="dialog = { type: 'view', id: row.id }">

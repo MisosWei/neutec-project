@@ -64,7 +64,7 @@ describe('router', () => {
     await router.push('/')
 
     expect(router.currentRoute.value.fullPath).toBe('/articles')
-    expect(useLoadingStore().visible).toBe(false)
+    expect(useLoadingStore().pending).toBe(0)
   })
 
   it('leaves the login page when already logged in', async () => {
