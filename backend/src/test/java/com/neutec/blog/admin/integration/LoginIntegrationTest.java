@@ -1,6 +1,8 @@
 package com.neutec.blog.admin.integration;
 
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -64,7 +66,7 @@ class LoginIntegrationTest {
     }
 
     @Test
-    void seedArticlesBelongToBothAccounts() throws Exception {
+    void seedArticlesBelongToUsers_notAdmin() throws Exception {
         String token = token(Instant.now(), Instant.now().plusSeconds(60));
 
         mockMvc.perform(get("/api/v1/articles").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
@@ -72,15 +74,19 @@ class LoginIntegrationTest {
                 .andExpect(jsonPath("$.totalElements").value(15))
                 .andExpect(jsonPath("$.totalPages").value(2))
                 .andExpect(jsonPath("$.items[0].title").value("在家手沖咖啡的第一步"))
-                .andExpect(jsonPath("$.items[0].author.displayName").value("Admin"))
-                .andExpect(jsonPath("$.items[2].author.displayName").value("User"));
+                .andExpect(jsonPath("$.items[0].author.displayName").value("小明"))
+                .andExpect(jsonPath("$.items[2].author.displayName").value("小華"))
+                .andExpect(jsonPath("$.items[*].author.displayName", everyItem(not("Admin"))));
     }
 
     @Test
-    void secondSeedAccountCanLogin() throws Exception {
-        login(post("/api/v1/auth/login"), "user@example.com", "user")
+    void otherSeedAccountsCanLogin() throws Exception {
+        login(post("/api/v1/auth/login"), "user1@example.com", "user1")
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.user.displayName").value("User"));
+                .andExpect(jsonPath("$.user.displayName").value("小明"));
+        login(post("/api/v1/auth/login"), "user2@example.com", "user2")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.displayName").value("小華"));
     }
 
     @Test
