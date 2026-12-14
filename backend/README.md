@@ -23,7 +23,7 @@ Blog Admin System 的後端服務，提供登入驗證與文章管理的 RESTful
 | API 文件 | springdoc-openapi（Swagger UI） | 3.2.0 |
 | 物件轉換 | MapStruct | 1.6.3 |
 | 樣板程式碼 | Lombok | 1.18.48 |
-| 測試 | JUnit 5、Mockito、AssertJ、Testcontainers、JaCoCo | Testcontainers 2.0、JaCoCo 0.8.16 |
+| 測試 | JUnit、Mockito、AssertJ、Testcontainers、JaCoCo | JUnit 6.0、Testcontainers 2.0、JaCoCo 0.8.16 |
 
 > 除 springdoc、MapStruct、JaCoCo 外，版本皆由 Spring Boot 管理。
 
@@ -184,7 +184,7 @@ public class JpaConfig { ... }
 
 - **JWT 使用 Spring Security 內建的 OAuth2 Resource Server**：Token 的解析與驗證由框架的 Filter 負責，只需自行實作簽發（`JwtTokenService`），減少自行撰寫安全相關程式碼的風險
 - **演算法**：HS256；`sub` 為使用者 ID，`exp` 為簽發時間加上 `app.jwt.expiration`，不容許時間誤差
-- **不使用 Session**：停用 Session、表單登入與 HTTP Basic；API 請求只驗證 JWT，不查詢資料庫
+- **不使用 Session**：停用 Session、表單登入與 HTTP Basic；以 JWT 的簽章與有效時間驗證身分，不需查詢資料庫
 - **CSRF**：停用 Spring Security 的 CSRF Token。Access Token 由 `Authorization` header 傳送，瀏覽器不會自動帶上；使用 cookie 的換發與登出 API 以 `SameSite=Strict` 防範
 - **不需登入的路徑**：`POST /api/v1/auth/login`、`/refresh`、`/logout`、`GET /actuator/health`，以及 Swagger（僅 `springdoc.api-docs.enabled=true` 時）；其他路徑一律需要登入
 - **登入、換發與登出 API 忽略請求帶來的 Access Token**：帶著過期的 Token 仍可使用
@@ -259,7 +259,7 @@ API 規則見 [API.md — Token 規則](../API.md#token-規則)，以下為實�
 
 | 測試類型 | 工具 | 測試重點 |
 |---|---|---|
-| Service 單元測試 | JUnit 5 + Mockito + AssertJ | 商業邏輯、權限判斷、例外情境 |
+| Service 單元測試 | JUnit + Mockito + AssertJ | 商業邏輯、權限判斷、例外情境 |
 | Controller 切片測試 | `@WebMvcTest` + MockMvc + spring-security-test | 參數驗證、狀態碼、回應格式、未登入回 401 |
 | Repository 測試 | `@DataJpaTest` + Testcontainers（PostgreSQL 18，與執行環境相同） | 搜尋與分頁查詢、Flyway migration 正確執行 |
 | 整合測試 | `@SpringBootTest` + Testcontainers | 完整流程：登入 → 新增 → 查詢 → 編輯 → 刪除、Token 換發與登出、多人同時操作 |

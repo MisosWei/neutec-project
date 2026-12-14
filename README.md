@@ -4,6 +4,33 @@
 
 ---
 
+## 快速開始
+
+只需要 Docker 或 Podman，不需安裝 JDK、Node.js，也不需另外設定。於專案根目錄執行：
+
+```sh
+docker compose up --build -d    # 使用 Podman 時為 podman compose up --build -d
+```
+
+| 服務 | 網址 |
+|---|---|
+| 系統 | http://localhost:8080 |
+| Swagger UI | http://localhost:8081/swagger-ui.html |
+
+| 測試帳號 | 密碼 | 權限 |
+|---|---|---|
+| `admin@example.com` | `admin` | 可編輯、刪除所有文章 |
+| `user1@example.com` | `user1` | 只能編輯、刪除自己的文章 |
+| `user2@example.com` | `user2` | 只能編輯、刪除自己的文章 |
+
+- 所有帳號都可以檢視全部文章與新增文章
+- 僅於 `local` / `dev` / `sit` 載入資料；`prod` 不載入測試資料，啟動後沒有可登入的帳號
+- 第一次啟動需下載映像檔與套件，並打包前後端，需等待數分鐘
+- 停止並刪除資料：`docker compose down -v`
+- 環境變數、開發模式與正式環境的說明見[本地執行方式](#本地執行方式)
+
+---
+
 ## 技術選型
 
 | 面向 | 技術與版本 |
@@ -25,7 +52,7 @@
 
 - 前端只負責畫面與互動，後端負責商業邏輯與資料存取
 - 雙方只透過 HTTP + JSON 溝通；API 以資源命名（如 `/articles`、`/articles/{id}`），並使用正確的 HTTP 方法與狀態碼
-- 後端不使用 Session，API 請求只驗證 JWT，不需查詢登入狀態，方便日後水平擴展；只有換發 Token 與登出時才查詢資料庫
+- 後端不使用 Session，以 JWT 的簽章與有效時間驗證身分，不需查詢資料庫，方便日後水平擴展
 - **以 OpenAPI 規格作為前後端的約定**：前端由 OpenAPI 自動產生型別，只依賴 HTTP 介面（路徑、方法、資料格式），不依賴後端的類別或方法命名；後端重構程式碼不會影響前端
 
 ### 2. 分層架構
@@ -223,7 +250,7 @@ Vue 3 + TypeScript + Vite，搭配 Element Plus，採用先依技術分層、層
 
 ### 環境變數
 
-根目錄的 `.env` 已包含本機使用的預設值，**clone 後可直接啟動，不需另外設定**。
+根目錄的 `.env` 已包含本機使用的預設值，**可直接啟動，不需另外設定**。
 
 | 變數 | 說明 |
 |---|---|
@@ -276,28 +303,12 @@ npm run dev
 - 以 IntelliJ 啟動後端時，於 Run Configuration 設定 `Active profiles: local`（或 VM options `-Dspring.profiles.active=local`），JDK 選擇 21
 - `JAVA_HOME=$(/usr/libexec/java_home -v 21)` 為 macOS 寫法；其他系統請將 `JAVA_HOME` 指向 JDK 21，Windows 使用 `mvnw.cmd`
 
-### 正式環境（HTTPS）
-
-`APP_ENV=prod` 時**必須透過 HTTPS 使用**：Compose 中的 nginx 只提供 HTTP，前面需有負責 HTTPS 的反向代理或負載平衡器。
-
-- 登入的密碼與 Token 由 HTTPS 加密傳輸，前端不另外加密密碼
-- Refresh Token 的 cookie 在 `prod` 設為 `Secure`，瀏覽器不會在 HTTP 連線保存，Access Token 過期後無法自動換發
 
 ## API 文件
 
 - **API 規格：[API.md](API.md)** — 前後端共同遵守的約定，包含所有 API 的請求與回應格式、欄位驗證規則、錯誤代碼。API 有任何變更時，先更新此文件再修改程式碼。
 - **Swagger UI**：`http://localhost:8081/swagger-ui.html`（僅 `local` / `dev` / `sit` 開啟）
 
-## 測試帳號
-
-| Email | 密碼 | 顯示名稱 | 角色 | 可編輯、刪除的文章 |
-|---|---|---|---|---|
-| `admin@example.com` | `admin` | Admin | `ADMIN` | 所有文章 |
-| `user1@example.com` | `user1` | 小明 | `USER` | 自己的文章（範例 8 篇） |
-| `user2@example.com` | `user2` | 小華 | `USER` | 自己的文章（範例 7 篇） |
-
-- 所有帳號都可以檢視全部文章與新增文章
-- 僅於 `local` / `dev` / `sit` 載入；`prod` 不載入測試資料，啟動後沒有可登入的帳號
 
 ## 補充說明
 
@@ -322,21 +333,6 @@ npm run dev
 | 維運 | 請求追蹤碼、健康檢查、多環境設定、CSP |
 | API 文件 | Swagger UI，前端型別由 OpenAPI 自動產生 |
 
-### 取捨說明
-
-- **標題搜尋未建立專用索引**：標題搜尋使用 `ILIKE '%keyword%'`，前後都有萬用字元時一般 B-tree 索引無法使用，資料量大時會掃描全表。可考慮的方案：
-  - `pg_trgm` 三字元索引：英文效果佳，但中文關鍵字少於 3 個字時無法使用索引
-  - 全文檢索搭配中文斷詞（如 zhparser）或 Elasticsearch
-  
-  目前資料量小，PostgreSQL 也會選擇直接掃描全表，因此暫不建立。
-- **前端開發套件的 moderate 安全性警告**：`npm audit` 有 5 項 moderate 等級的警告，皆來自僅於開發與測試使用的套件（`@vue/test-utils` 的相依套件），不會打包進正式程式碼；唯一的修正方式是降版 `@vue/test-utils`，因此暫不處理。正式相依套件（`npm audit --omit=dev`）為 0 項。
-- **Token 的存放位置**：localStorage 可被 JavaScript 讀取，網頁若遭植入惡意程式（XSS），其中的 Token 可能外洩；cookie 則需防範其他網站冒用（CSRF）。本專案依效期分開存放：
-  - Access Token 放在 localStorage：效期只有 30 分鐘，實作單純，重新整理後仍保持登入；由 `Authorization` header 傳送，文章 API 不受 CSRF 影響
-  - Refresh Token 放在 `HttpOnly` cookie：效期較長，不讓 JavaScript 讀取；以 `SameSite=Strict` 防範 CSRF，並以 `Path` 限制只傳送至認證 API
-  - 另以 CSP 限制只能載入與連線至本站資源，降低 XSS 的風險
-- **登出或刪除使用者後，既有的 Access Token 在過期前仍有效**：驗證 Access Token 時不查詢資料庫，影響時間最長 30 分鐘；Refresh Token 則立即失效，無法再換發。若需立即撤銷，可加入 Token 黑名單（如 Redis）。
-- **Refresh Token 使用後 10 秒內仍可再次使用**：讓多個分頁同時換發、或換發的回應遺失時不會被登出；代價是 Token 若在這 10 秒內被盜用，無法偵測。
-- **登出時無法連線至伺服器**：仍會清除瀏覽器的登入狀態並回到登入頁，但 cookie 無法由 JavaScript 清除，伺服器端的登入會保留至期滿。
 
 ### 未來可擴充
 
