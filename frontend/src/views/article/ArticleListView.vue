@@ -4,7 +4,8 @@ import { defineAsyncComponent, ref } from 'vue'
 import type { ArticleListItem } from '@/api/types/article'
 import ArticleSearchForm from '@/components/article/ArticleSearchForm.vue'
 import ArticleStatusTag from '@/components/article/ArticleStatusTag.vue'
-import { EMPTY_FILTERS, PAGE_SIZES, useArticleList } from '@/composables/use-article-list'
+import ListPagination from '@/components/common/ListPagination.vue'
+import { EMPTY_FILTERS, useArticleList } from '@/composables/use-article-list'
 import { deleteArticle } from '@/services/article-service'
 import { ApiError } from '@/services/http/api-error'
 import { useAuthStore } from '@/stores/auth'
@@ -25,7 +26,7 @@ const {
   filters,
   page,
   size,
-  articles,
+  items: articles,
   total,
   loading,
   failed,
@@ -117,19 +118,13 @@ const confirmDelete = async (article: ArticleListItem) => {
         </template>
       </el-table>
 
-      <div v-if="total > 0" class="footer">
-        <el-pagination
-          class="pagination"
-          layout="prev, pager, next, sizes"
-          :current-page="page"
-          :page-size="size"
-          :page-sizes="PAGE_SIZES"
-          :total="total"
-          @current-change="changePage"
-          @size-change="changeSize"
-        />
-        <span class="total">共 {{ total }} 筆</span>
-      </div>
+      <ListPagination
+        :page="page"
+        :size="size"
+        :total="total"
+        @change-page="changePage"
+        @change-size="changeSize"
+      />
     </div>
 
     <ArticleFormDialog
@@ -194,48 +189,9 @@ const confirmDelete = async (article: ArticleListItem) => {
   font-variant-numeric: tabular-nums;
 }
 
-.footer {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  margin-top: 20px;
-}
-
-.pagination {
-  grid-column: 2;
-}
-
-.pagination :deep(.el-select) {
-  width: 72px;
-}
-
-.pagination :deep(.el-pagination__sizes) {
-  margin-left: 8px;
-}
-
-.total {
-  justify-self: end;
-  font-size: var(--el-font-size-base);
-  color: var(--el-text-color-regular);
-}
-
 @media (width < 768px) {
   .panel {
     padding: 16px;
-  }
-
-  .footer {
-    grid-template-columns: auto;
-    gap: 8px;
-    justify-content: center;
-  }
-
-  .pagination {
-    grid-column: auto;
-  }
-
-  .total {
-    justify-self: center;
   }
 }
 </style>
