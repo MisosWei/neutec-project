@@ -43,7 +43,9 @@ public class SecurityConfig {
         "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout"
     };
     private static final String HEALTH_PATH = "/actuator/health";
-    private static final String[] SWAGGER_PATHS = {"/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"};
+    private static final String[] SWAGGER_PATHS = {
+        "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"
+    };
 
     /**
      * 設定各路徑的存取規則、JWT 驗證與錯誤處理。
@@ -62,7 +64,8 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(
+                        session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> {
                     requests.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
                     requests.requestMatchers(HttpMethod.POST, PUBLIC_AUTH_PATHS).permitAll();
@@ -72,12 +75,14 @@ public class SecurityConfig {
                     }
                     requests.anyRequest().authenticated();
                 })
-                .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults())
-                        .bearerTokenResolver(bearerTokenResolver())
-                        .authenticationEntryPoint(errorHandler)
-                        .accessDeniedHandler(errorHandler))
+                .oauth2ResourceServer(oauth2 ->
+                        oauth2.jwt(Customizer.withDefaults())
+                                .bearerTokenResolver(bearerTokenResolver())
+                                .authenticationEntryPoint(errorHandler)
+                                .accessDeniedHandler(errorHandler))
                 .exceptionHandling(handling ->
-                        handling.authenticationEntryPoint(errorHandler).accessDeniedHandler(errorHandler))
+                        handling.authenticationEntryPoint(errorHandler)
+                                .accessDeniedHandler(errorHandler))
                 .build();
     }
 
@@ -110,9 +115,10 @@ public class SecurityConfig {
      */
     @Bean
     JwtDecoder jwtDecoder(JwtProperties properties) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey(properties))
-                .macAlgorithm(MacAlgorithm.HS256)
-                .build();
+        NimbusJwtDecoder decoder =
+                NimbusJwtDecoder.withSecretKey(secretKey(properties))
+                        .macAlgorithm(MacAlgorithm.HS256)
+                        .build();
         decoder.setJwtValidator(new JwtExpiryValidator());
         return decoder;
     }
@@ -124,9 +130,13 @@ public class SecurityConfig {
      */
     private static BearerTokenResolver bearerTokenResolver() {
         DefaultBearerTokenResolver resolver = new DefaultBearerTokenResolver();
-        RequestMatcher authMatcher = new OrRequestMatcher(Arrays.stream(PUBLIC_AUTH_PATHS)
-                .<RequestMatcher>map(path -> PathPatternRequestMatcher.pathPattern(HttpMethod.POST, path))
-                .toList());
+        RequestMatcher authMatcher =
+                new OrRequestMatcher(
+                        Arrays.stream(PUBLIC_AUTH_PATHS)
+                                .<RequestMatcher>map(path ->
+                                        PathPatternRequestMatcher.pathPattern(
+                                                HttpMethod.POST, path))
+                                .toList());
         return request -> authMatcher.matches(request) ? null : resolver.resolve(request);
     }
 
@@ -137,6 +147,7 @@ public class SecurityConfig {
      * @return 簽章金鑰
      */
     private static SecretKey secretKey(JwtProperties properties) {
-        return new SecretKeySpec(properties.getSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        return new SecretKeySpec(
+                properties.getSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }
 }

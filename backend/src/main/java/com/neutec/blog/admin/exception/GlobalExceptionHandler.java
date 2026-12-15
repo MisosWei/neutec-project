@@ -94,9 +94,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public ProblemDetail handleConstraintViolation(
             ConstraintViolationException ex, HttpServletRequest request) {
-        List<FieldErrorItem> errors = ex.getConstraintViolations().stream()
-                .map(v -> new FieldErrorItem(ValidationUtils.toFieldPath(v.getPropertyPath()), v.getMessage()))
-                .toList();
+        List<FieldErrorItem> errors =
+                ex.getConstraintViolations().stream()
+                        .map(v ->
+                                new FieldErrorItem(
+                                        ValidationUtils.toFieldPath(v.getPropertyPath()),
+                                        v.getMessage()))
+                        .toList();
         return validationProblem(errors, request.getRequestURI());
     }
 
@@ -126,8 +130,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             return null;
         }
         if (response.isCommitted()) {
-            log.error("Unexpected error after response committed: {} {}",
-                    request.getMethod(), request.getRequestURI(), ex);
+            log.error(
+                    "Unexpected error after response committed: {} {}",
+                    request.getMethod(),
+                    request.getRequestURI(),
+                    ex);
             return null;
         }
         return internalError(ex, ErrorCode.INTERNAL_ERROR.getStatus(), request);
@@ -145,24 +152,35 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      */
     @Override
     protected @Nullable ResponseEntity<Object> handleExceptionInternal(
-            @NonNull Exception ex, @Nullable Object body, @NonNull HttpHeaders headers, @NonNull HttpStatusCode statusCode, @NonNull WebRequest request) {
+            @NonNull Exception ex,
+            @Nullable Object body,
+            @NonNull HttpHeaders headers,
+            @NonNull HttpStatusCode statusCode,
+            @NonNull WebRequest request) {
         ServletWebRequest servletRequest = (ServletWebRequest) request;
         HttpServletResponse response = servletRequest.getResponse();
         if (response != null && response.isCommitted()) {
             HttpServletRequest httpRequest = servletRequest.getRequest();
             if (statusCode.is5xxServerError()) {
-                log.error("Unexpected error after response committed: {} {}",
-                        httpRequest.getMethod(), httpRequest.getRequestURI(), ex);
+                log.error(
+                        "Unexpected error after response committed: {} {}",
+                        httpRequest.getMethod(),
+                        httpRequest.getRequestURI(),
+                        ex);
             } else {
-                log.warn("Response already committed, ignoring: {} {} ({})",
-                        httpRequest.getMethod(), httpRequest.getRequestURI(), ex.toString());
+                log.warn(
+                        "Response already committed, ignoring: {} {} ({})",
+                        httpRequest.getMethod(),
+                        httpRequest.getRequestURI(),
+                        ex.toString());
             }
             return null;
         }
         String path = servletRequest.getRequest().getRequestURI();
-        ProblemDetail problem = statusCode.is5xxServerError()
-                ? internalError(ex, statusCode, servletRequest.getRequest())
-                : clientProblem(ex, statusCode, path);
+        ProblemDetail problem =
+                statusCode.is5xxServerError()
+                        ? internalError(ex, statusCode, servletRequest.getRequest())
+                        : clientProblem(ex, statusCode, path);
         return ResponseEntity.status(problem.getStatus()).headers(headers).body(problem);
     }
 
@@ -174,15 +192,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @param path 請求路徑
      * @return 錯誤內容
      */
-    private static ProblemDetail clientProblem(Exception ex, HttpStatusCode statusCode, String path) {
+    private static ProblemDetail clientProblem(
+            Exception ex, HttpStatusCode statusCode, String path) {
         return switch (ex) {
-            case MethodArgumentNotValidException e -> validationProblem(fieldErrors(e.getBindingResult()), path);
+            case MethodArgumentNotValidException e ->
+                    validationProblem(fieldErrors(e.getBindingResult()), path);
             case HandlerMethodValidationException e -> validationProblem(parameterErrors(e), path);
-            case TypeMismatchException e -> validationProblem(
-                    List.of(new FieldErrorItem(typeMismatchField(e), TYPE_MISMATCH_MESSAGE)), path);
+            case TypeMismatchException e ->
+                    validationProblem(
+                            List.of(
+                                    new FieldErrorItem(
+                                            typeMismatchField(e), TYPE_MISMATCH_MESSAGE)),
+                            path);
             case HttpMessageNotReadableException e -> problem(ErrorCode.MALFORMED_REQUEST, path);
             case NoResourceFoundException e -> problem(ErrorCode.RESOURCE_NOT_FOUND, path);
-            case HttpRequestMethodNotSupportedException e -> problem(ErrorCode.METHOD_NOT_ALLOWED, path);
+            case HttpRequestMethodNotSupportedException e ->
+                    problem(ErrorCode.METHOD_NOT_ALLOWED, path);
             default -> problem(fallbackCode(statusCode), statusCode, path);
         };
     }
@@ -209,9 +234,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @param request HTTP 請求
      * @return 錯誤內容
      */
-    private static ProblemDetail internalError(Exception ex, HttpStatusCode statusCode, HttpServletRequest request) {
+    private static ProblemDetail internalError(
+            Exception ex, HttpStatusCode statusCode, HttpServletRequest request) {
         log.error("Unexpected error: {} {}", request.getMethod(), request.getRequestURI(), ex);
-        ProblemDetail problem = problem(ErrorCode.INTERNAL_ERROR, statusCode, request.getRequestURI());
+        ProblemDetail problem =
+                problem(ErrorCode.INTERNAL_ERROR, statusCode, request.getRequestURI());
         problem.setProperty("traceId", MDC.get(TraceIdFilter.MDC_KEY));
         return problem;
     }
@@ -225,11 +252,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     private static List<FieldErrorItem> fieldErrors(Errors source) {
         List<FieldErrorItem> errors = new ArrayList<>();
         for (FieldError error : source.getFieldErrors()) {
-            String message = error.isBindingFailure() ? TYPE_MISMATCH_MESSAGE : error.getDefaultMessage();
+            String message =
+                    error.isBindingFailure() ? TYPE_MISMATCH_MESSAGE : error.getDefaultMessage();
             errors.add(new FieldErrorItem(error.getField(), message));
         }
         source.getGlobalErrors()
-                .forEach(error -> errors.add(new FieldErrorItem(error.getObjectName(), error.getDefaultMessage())));
+                .forEach(error ->
+                        errors.add(
+                                new FieldErrorItem(
+                                        error.getObjectName(), error.getDefaultMessage())));
         return errors;
     }
 
@@ -248,7 +279,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             }
             String name = requestName(result.getMethodParameter());
             result.getResolvableErrors()
-                    .forEach(error -> errors.add(new FieldErrorItem(name, error.getDefaultMessage())));
+                    .forEach(error ->
+                            errors.add(new FieldErrorItem(name, error.getDefaultMessage())));
         }
         return errors;
     }
@@ -329,7 +361,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
      * @param path 請求路徑
      * @return 錯誤內容
      */
-    private static ProblemDetail problem(ErrorCode code, HttpStatusCode status, String detail, String path) {
+    private static ProblemDetail problem(
+            ErrorCode code, HttpStatusCode status, String detail, String path) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(BLANK_TYPE);
         problem.setInstance(URI.create(path));

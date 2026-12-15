@@ -30,7 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ArticleServiceImpl implements IArticleService {
 
-    private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createDatetime"), Sort.Order.desc("id"));
+    private static final Sort NEWEST_FIRST =
+            Sort.by(Sort.Order.desc("createDatetime"), Sort.Order.desc("id"));
 
     private final IArticleRepository articleRepository;
     private final IUserRepository userRepository;
@@ -45,13 +46,18 @@ public class ArticleServiceImpl implements IArticleService {
      */
     @Override
     public PageResponseDto<ArticleListItemDto> search(ArticleSearchRequestDto request) {
-        Specification<Article> spec = Specification.allOf(
-                ArticleSpecifications.titleContains(request.getKeyword()),
-                ArticleSpecifications.hasStatus(request.getStatus()),
-                ArticleSpecifications.createdFrom(request.getCreatedFrom(), request.getTimeZone()),
-                ArticleSpecifications.createdTo(request.getCreatedTo(), request.getTimeZone()));
-        PageRequest pageable = PageRequest.of(request.getPage() - 1, request.getSize(), NEWEST_FIRST);
-        return PageResponseDto.of(articleRepository.findAll(spec, pageable), articleMapper::toListItem);
+        Specification<Article> spec =
+                Specification.allOf(
+                        ArticleSpecifications.titleContains(request.getKeyword()),
+                        ArticleSpecifications.hasStatus(request.getStatus()),
+                        ArticleSpecifications.createdFrom(
+                                request.getCreatedFrom(), request.getTimeZone()),
+                        ArticleSpecifications.createdTo(
+                                request.getCreatedTo(), request.getTimeZone()));
+        PageRequest pageable =
+                PageRequest.of(request.getPage() - 1, request.getSize(), NEWEST_FIRST);
+        return PageResponseDto.of(
+                articleRepository.findAll(spec, pageable), articleMapper::toListItem);
     }
 
     /**
@@ -80,9 +86,10 @@ public class ArticleServiceImpl implements IArticleService {
     @Override
     @Transactional
     public ArticleDetailDto create(ArticleCreateRequestDto request, long userId) {
-        User author = userRepository
-                .findById(userId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
+        User author =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));
         Article article = new Article();
         article.setAuthor(author);
         article.setTitle(request.getTitle());
@@ -138,9 +145,10 @@ public class ArticleServiceImpl implements IArticleService {
      * @throws BusinessException 文章不存在，或沒有權限
      */
     private Article lockEditableArticle(long id, long userId) {
-        Article article = articleRepository
-                .findByIdForUpdate(id)
-                .orElseThrow(() -> new BusinessException(ErrorCode.ARTICLE_NOT_FOUND));
+        Article article =
+                articleRepository
+                        .findByIdForUpdate(id)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.ARTICLE_NOT_FOUND));
         if (article.getAuthor().getId() != userId && !isAdmin(userId)) {
             throw new BusinessException(ErrorCode.ARTICLE_FORBIDDEN);
         }

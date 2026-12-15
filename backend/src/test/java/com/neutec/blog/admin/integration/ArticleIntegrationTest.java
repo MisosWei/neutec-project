@@ -46,17 +46,13 @@ class ArticleIntegrationTest {
 
     private static final String PATH = "/api/v1/articles";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private IUserRepository userRepository;
+    @Autowired private IUserRepository userRepository;
 
-    @Autowired
-    private JwtTokenService jwtTokenService;
+    @Autowired private JwtTokenService jwtTokenService;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
     private long aliceId;
     private String alice;
@@ -92,7 +88,8 @@ class ArticleIntegrationTest {
         as(alice, get(PATH + "/" + id))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("ARTICLE_NOT_FOUND"));
-        as(alice, get("/api/v1/tags")).andExpect(jsonPath("$[*].name", contains("JWT", "new", "Vue")));
+        as(alice, get("/api/v1/tags"))
+                .andExpect(jsonPath("$[*].name", contains("JWT", "new", "Vue")));
         assertThat(jdbcTemplate.queryForList("SELECT DISTINCT create_user FROM tags", Long.class))
                 .containsExactly(aliceId);
     }
@@ -110,11 +107,12 @@ class ArticleIntegrationTest {
                 .andExpect(jsonPath("$.tags", contains("b")))
                 .andExpect(jsonPath("$.version").value(1));
 
-        assertThat(jdbcTemplate.queryForObject(
-                        "SELECT update_user = ? AND update_datetime > '2021-01-01' FROM articles WHERE id = ?",
-                        Boolean.class,
-                        aliceId,
-                        id))
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT update_user = ? AND update_datetime > '2021-01-01' FROM articles WHERE id = ?",
+                                Boolean.class,
+                                aliceId,
+                                id))
                 .isTrue();
     }
 
@@ -131,7 +129,8 @@ class ArticleIntegrationTest {
         long id = create(alice, "t2", "[\"İSTANBUL\",\"οδοσ\",\"標籤\",\"new\"]");
 
         as(alice, get(PATH + "/" + id)).andExpect(jsonPath("$.tags", hasSize(4)));
-        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tags", Long.class)).isEqualTo(4);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tags", Long.class))
+                .isEqualTo(4);
     }
 
     @Test
@@ -154,10 +153,11 @@ class ArticleIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("changed"))
                 .andExpect(jsonPath("$.author.displayName").value("Alice"));
-        assertThat(jdbcTemplate.queryForObject(
-                        "SELECT u.email FROM articles a JOIN users u ON u.id = a.update_user WHERE a.id = ?",
-                        String.class,
-                        id))
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT u.email FROM articles a JOIN users u ON u.id = a.update_user WHERE a.id = ?",
+                                String.class,
+                                id))
                 .isEqualTo("Bob@example.com");
 
         as(bob, delete(PATH + "/" + id)).andExpect(status().isNoContent());
@@ -255,9 +255,12 @@ class ArticleIntegrationTest {
     void tags_areSearchableAndLimited() throws Exception {
         create(alice, "t", "[\"b_1\",\"A1\",\"c\"]");
 
-        as(alice, get("/api/v1/tags").param("keyword", "a")).andExpect(jsonPath("$[*].name", contains("A1")));
-        as(alice, get("/api/v1/tags").param("keyword", "_")).andExpect(jsonPath("$[*].name", contains("b_1")));
-        as(alice, get("/api/v1/tags").param("limit", "2")).andExpect(jsonPath("$[*].name", contains("A1", "b_1")));
+        as(alice, get("/api/v1/tags").param("keyword", "a"))
+                .andExpect(jsonPath("$[*].name", contains("A1")));
+        as(alice, get("/api/v1/tags").param("keyword", "_"))
+                .andExpect(jsonPath("$[*].name", contains("b_1")));
+        as(alice, get("/api/v1/tags").param("limit", "2"))
+                .andExpect(jsonPath("$[*].name", contains("A1", "b_1")));
         as(alice, get("/api/v1/tags").param("limit", "51"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].message").value("筆數不可超過 50"));
@@ -265,12 +268,23 @@ class ArticleIntegrationTest {
 
     @Test
     void concurrentCreation_sharesTheSameTags() throws Exception {
-        assertThat(runConcurrently(
-                        8, i -> post(PATH).content(body("t" + i, i % 2 == 0 ? "[\"x\",\"y\"]" : "[\"Y\",\"X\"]"))))
+        assertThat(
+                        runConcurrently(
+                                8,
+                                i ->
+                                        post(PATH)
+                                                .content(
+                                                        body(
+                                                                "t" + i,
+                                                                i % 2 == 0
+                                                                        ? "[\"x\",\"y\"]"
+                                                                        : "[\"Y\",\"X\"]"))))
                 .containsOnly(201);
 
-        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tags", Long.class)).isEqualTo(2);
-        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM article_tags", Long.class)).isEqualTo(16);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tags", Long.class))
+                .isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM article_tags", Long.class))
+                .isEqualTo(16);
     }
 
     @Test
@@ -287,8 +301,13 @@ class ArticleIntegrationTest {
         for (int round = 0; round < 20; round++) {
             long id = create(alice, "t", "[\"a\",\"b\"]");
 
-            List<Integer> statuses = runConcurrently(
-                    2, i -> i == 0 ? delete(PATH + "/" + id) : update(id, "new", "[\"c\"]", 0));
+            List<Integer> statuses =
+                    runConcurrently(
+                            2,
+                            i ->
+                                    i == 0
+                                            ? delete(PATH + "/" + id)
+                                            : update(id, "new", "[\"c\"]", 0));
 
             assertThat(statuses.get(0)).isEqualTo(204);
             assertThat(statuses.get(1)).isIn(200, 404);
@@ -299,7 +318,8 @@ class ArticleIntegrationTest {
     void concurrentDelete_returnsNotFoundForTheLaterOne() throws Exception {
         long id = create(alice, "t", "[\"a\"]");
 
-        assertThat(runConcurrently(2, i -> delete(PATH + "/" + id))).containsExactlyInAnyOrder(204, 404);
+        assertThat(runConcurrently(2, i -> delete(PATH + "/" + id)))
+                .containsExactlyInAnyOrder(204, 404);
     }
 
     private interface RequestFactory {
@@ -334,11 +354,12 @@ class ArticleIntegrationTest {
     }
 
     private long create(String token, String title, String tags) throws Exception {
-        String response = as(token, post(PATH).content(body(title, tags)))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
+        String response =
+                as(token, post(PATH).content(body(title, tags)))
+                        .andExpect(status().isCreated())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
         return JsonPath.<Number>read(response, "$.id").longValue();
     }
 
@@ -351,25 +372,30 @@ class ArticleIntegrationTest {
                 id);
     }
 
-    private void assertTitles(MockHttpServletRequestBuilder request, String... titles) throws Exception {
+    private void assertTitles(MockHttpServletRequestBuilder request, String... titles)
+            throws Exception {
         as(alice, request)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[*].title", contains(titles)))
                 .andExpect(jsonPath("$.totalElements").value(titles.length));
     }
 
-    private static MockHttpServletRequestBuilder update(long id, String title, String tags, int version) {
+    private static MockHttpServletRequestBuilder update(
+            long id, String title, String tags, int version) {
         return put(PATH + "/" + id)
-                .content("{\"title\":\"%s\",\"content\":\"body\",\"tags\":%s,\"status\":\"PUBLISHED\",\"version\":%d}"
-                        .formatted(title, tags, version));
+                .content(
+                        "{\"title\":\"%s\",\"content\":\"body\",\"tags\":%s,\"status\":\"PUBLISHED\",\"version\":%d}"
+                                .formatted(title, tags, version));
     }
 
     private static String body(String title, String tags) {
-        return "{\"title\":\"%s\",\"content\":\"body\",\"tags\":%s,\"status\":\"DRAFT\"}".formatted(title, tags);
+        return "{\"title\":\"%s\",\"content\":\"body\",\"tags\":%s,\"status\":\"DRAFT\"}"
+                .formatted(title, tags);
     }
 
     private ResultActions as(String token, MockHttpServletRequestBuilder request) throws Exception {
         return mockMvc.perform(
-                request.header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON));
+                request.header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON));
     }
 }

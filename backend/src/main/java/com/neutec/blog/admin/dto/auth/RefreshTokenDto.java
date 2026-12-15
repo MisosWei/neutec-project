@@ -11,8 +11,7 @@ public class RefreshTokenDto {
     long userId;
 
     /** Token 原始值，只用於寫入 cookie。 */
-    @ToString.Exclude
-    String value;
+    @ToString.Exclude String value;
 
     Instant expireDatetime;
 }

@@ -26,11 +26,12 @@ public class JwtTokenService {
      */
     public String issue(Long userId) {
         Instant now = Instant.now();
-        JwtClaimsSet claims = JwtClaimsSet.builder()
-                .subject(String.valueOf(userId))
-                .issuedAt(now)
-                .expiresAt(now.plus(properties.getExpiration()))
-                .build();
+        JwtClaimsSet claims =
+                JwtClaimsSet.builder()
+                        .subject(String.valueOf(userId))
+                        .issuedAt(now)
+                        .expiresAt(now.plus(properties.getExpiration()))
+                        .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }

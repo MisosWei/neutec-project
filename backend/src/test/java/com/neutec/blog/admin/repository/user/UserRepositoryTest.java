@@ -21,8 +21,7 @@ import org.springframework.test.context.ContextConfiguration;
 @ActiveProfiles("test")
 class UserRepositoryTest {
 
-    @Autowired
-    private IUserRepository userRepository;
+    @Autowired private IUserRepository userRepository;
 
     @Test
     void save_fillsIdAndAuditColumns() {

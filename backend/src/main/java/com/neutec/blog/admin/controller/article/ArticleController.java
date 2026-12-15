@@ -42,7 +42,8 @@ public class ArticleController {
      */
     @Operation(operationId = "searchArticles", summary = "查詢文章列表")
     @GetMapping
-    public PageResponseDto<ArticleListItemDto> search(@Valid @ParameterObject ArticleSearchRequestDto request) {
+    public PageResponseDto<ArticleListItemDto> search(
+            @Valid @ParameterObject ArticleSearchRequestDto request) {
         return articleService.search(request);
     }
 
@@ -71,7 +72,8 @@ public class ArticleController {
     public ResponseEntity<ArticleDetailDto> create(
             @Valid @RequestBody ArticleCreateRequestDto request, @CurrentUserId long userId) {
         ArticleDetailDto article = articleService.create(request, userId);
-        return ResponseEntity.created(URI.create("/api/v1/articles/" + article.getId())).body(article);
+        return ResponseEntity.created(URI.create("/api/v1/articles/" + article.getId()))
+                .body(article);
     }
 
     /**
@@ -85,7 +87,9 @@ public class ArticleController {
     @Operation(operationId = "updateArticle", summary = "編輯文章")
     @PutMapping("/{id}")
     public ArticleDetailDto update(
-            @PathVariable long id, @Valid @RequestBody ArticleUpdateRequestDto request, @CurrentUserId long userId) {
+            @PathVariable long id,
+            @Valid @RequestBody ArticleUpdateRequestDto request,
+            @CurrentUserId long userId) {
         return articleService.update(id, request, userId);
     }
 

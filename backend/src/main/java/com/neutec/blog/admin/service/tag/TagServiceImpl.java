@@ -37,8 +37,9 @@ public class TagServiceImpl implements ITagService {
     @Transactional(readOnly = true)
     public List<TagItemDto> search(TagSearchRequestDto request) {
         Specification<Tag> spec = ContainsSpecification.contains("name", request.getKeyword());
-        List<Tag> tags = tagRepository.findBy(
-                spec, query -> query.sortBy(NAME_ORDER).limit(request.getLimit()).all());
+        List<Tag> tags =
+                tagRepository.findBy(
+                        spec, query -> query.sortBy(NAME_ORDER).limit(request.getLimit()).all());
         return tagMapper.toItems(tags);
     }
 

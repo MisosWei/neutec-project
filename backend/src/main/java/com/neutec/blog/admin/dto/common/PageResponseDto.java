@@ -33,7 +33,11 @@ public class PageResponseDto<T> {
      */
     public static <T> PageResponseDto<T> of(Page<T> page) {
         return new PageResponseDto<>(
-                page.getContent(), page.getNumber() + 1, page.getSize(), page.getTotalElements(), page.getTotalPages());
+                page.getContent(),
+                page.getNumber() + 1,
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages());
     }
 
     /**
@@ -45,7 +49,8 @@ public class PageResponseDto<T> {
      * @param mapper 單筆資料的轉換方式
      * @return 分頁回應
      */
-    public static <E, T> PageResponseDto<T> of(Page<E> page, Function<? super E, ? extends T> mapper) {
+    public static <E, T> PageResponseDto<T> of(
+            Page<E> page, Function<? super E, ? extends T> mapper) {
         return of(page.map(mapper));
     }
 }

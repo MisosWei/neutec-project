@@ -11,13 +11,16 @@ class RefreshTokenPropertiesTest {
 
     @Test
     void rejectsMissingOrNonPositiveExpiration() {
-        assertThatIllegalArgumentException().isThrownBy(() -> new RefreshTokenProperties(null, HOURS, false));
-        assertThatIllegalArgumentException().isThrownBy(() -> new RefreshTokenProperties(Duration.ZERO, HOURS, false));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new RefreshTokenProperties(null, HOURS, false));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new RefreshTokenProperties(Duration.ZERO, HOURS, false));
     }
 
     @Test
     void rejectsMissingOrNegativeReuseGrace() {
-        assertThatIllegalArgumentException().isThrownBy(() -> new RefreshTokenProperties(HOURS, null, false));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new RefreshTokenProperties(HOURS, null, false));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new RefreshTokenProperties(HOURS, Duration.ofSeconds(-1), false));
     }

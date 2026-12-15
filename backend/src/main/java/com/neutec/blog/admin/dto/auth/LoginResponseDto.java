@@ -8,8 +8,7 @@ import lombok.Value;
 public class LoginResponseDto {
 
     /** JWT。 */
-    @ToString.Exclude
-    String accessToken;
+    @ToString.Exclude String accessToken;
 
     /** 固定為 {@code Bearer}。 */
     String tokenType;

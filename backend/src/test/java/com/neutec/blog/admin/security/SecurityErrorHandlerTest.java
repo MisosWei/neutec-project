@@ -22,7 +22,10 @@ class SecurityErrorHandlerTest {
         HandlerExceptionResolver resolver = mock(HandlerExceptionResolver.class);
 
         new SecurityErrorHandler(resolver)
-                .handle(new MockHttpServletRequest(), new MockHttpServletResponse(), new AccessDeniedException("x"));
+                .handle(
+                        new MockHttpServletRequest(),
+                        new MockHttpServletResponse(),
+                        new AccessDeniedException("x"));
 
         ArgumentCaptor<Exception> captor = ArgumentCaptor.forClass(Exception.class);
         verify(resolver).resolveException(any(), any(), isNull(), captor.capture());

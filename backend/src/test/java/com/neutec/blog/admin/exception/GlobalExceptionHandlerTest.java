@@ -58,8 +58,7 @@ class GlobalExceptionHandlerTest {
 
     private static final String PROBLEM_JSON = "application/problem+json";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
     @Test
     void businessException_returnsErrorCodeStatusAndMessage() throws Exception {
@@ -86,10 +85,11 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void invalidBody_returnsFieldErrorsWithIndexedPath() throws Exception {
-        mockMvc.perform(post("/test/body")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\" \",\"tags\":[\"ok\",\"\"]}"))
+        mockMvc.perform(
+                        post("/test/body")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"title\":\" \",\"tags\":[\"ok\",\"\"]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.errors", hasSize(2)))
@@ -117,10 +117,11 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void malformedJson_returnsMalformedRequest() throws Exception {
-        mockMvc.perform(post("/test/body")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{not json"))
+        mockMvc.perform(
+                        post("/test/body")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{not json"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"))
                 .andExpect(jsonPath("$.errors").doesNotExist());
@@ -128,7 +129,11 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void unsupportedContentType_returnsMalformedRequestWithOriginalStatus() throws Exception {
-        mockMvc.perform(post("/test/body").with(csrf()).contentType(MediaType.TEXT_PLAIN).content("x"))
+        mockMvc.perform(
+                        post("/test/body")
+                                .with(csrf())
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content("x"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
     }
@@ -156,12 +161,13 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void unexpectedException_returnsInternalErrorWithTraceIdMatchingHeader() throws Exception {
-        MvcResult result = mockMvc.perform(get("/test/unexpected"))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
-                .andExpect(jsonPath("$.detail").value("系統發生錯誤，請稍後再試"))
-                .andExpect(header().exists(TraceIdFilter.HEADER))
-                .andReturn();
+        MvcResult result =
+                mockMvc.perform(get("/test/unexpected"))
+                        .andExpect(status().isInternalServerError())
+                        .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                        .andExpect(jsonPath("$.detail").value("系統發生錯誤，請稍後再試"))
+                        .andExpect(header().exists(TraceIdFilter.HEADER))
+                        .andReturn();
 
         String headerTraceId = result.getResponse().getHeader(TraceIdFilter.HEADER);
         String bodyTraceId = JsonPath.read(result.getResponse().getContentAsString(), "$.traceId");
@@ -215,14 +221,12 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void clientDisconnected_writesNoProblemBody() throws Exception {
-        mockMvc.perform(get("/test/disconnected"))
-                .andExpect(content().string(""));
+        mockMvc.perform(get("/test/disconnected")).andExpect(content().string(""));
     }
 
     @Test
     void unexpectedErrorAfterResponseCommitted_keepsWrittenContent() throws Exception {
-        mockMvc.perform(get("/test/committed"))
-                .andExpect(content().string("partial"));
+        mockMvc.perform(get("/test/committed")).andExpect(content().string("partial"));
     }
 
     @Value
@@ -297,7 +301,9 @@ class GlobalExceptionHandlerTest {
         void search(@Valid TestQuery query) {}
 
         @GetMapping("/named")
-        void named(@RequestParam(name = "size") @Max(value = 100, message = "{query.size.max}") int pageSize) {}
+        void named(
+                @RequestParam(name = "size") @Max(value = 100, message = "{query.size.max}")
+                        int pageSize) {}
 
         @GetMapping("/disconnected")
         void disconnected() throws IOException {

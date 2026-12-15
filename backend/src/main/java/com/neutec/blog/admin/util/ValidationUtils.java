@@ -36,9 +36,13 @@ public final class ValidationUtils {
                 if (field.isEmpty() && parameterName != null) {
                     field.append(parameterName);
                 }
-                field.append('[').append(node.getIndex() != null ? node.getIndex() : node.getKey()).append(']');
+                field.append('[')
+                        .append(node.getIndex() != null ? node.getIndex() : node.getKey())
+                        .append(']');
             }
-            if (kind == ElementKind.CONTAINER_ELEMENT || kind == ElementKind.BEAN || node.getName() == null) {
+            if (kind == ElementKind.CONTAINER_ELEMENT
+                    || kind == ElementKind.BEAN
+                    || node.getName() == null) {
                 continue;
             }
             if (!field.isEmpty()) {

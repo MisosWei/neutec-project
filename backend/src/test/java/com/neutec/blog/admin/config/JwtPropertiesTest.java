@@ -19,7 +19,8 @@ class JwtPropertiesTest {
 
     @Test
     void rejectsMissingOrShortSecret() {
-        assertThatIllegalArgumentException().isThrownBy(() -> new JwtProperties(null, Duration.ofMinutes(30)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new JwtProperties(null, Duration.ofMinutes(30)));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new JwtProperties(SECRET.substring(1), Duration.ofMinutes(30)))
                 .withMessageNotContaining(SECRET.substring(1));
@@ -28,6 +29,7 @@ class JwtPropertiesTest {
     @Test
     void rejectsMissingOrNonPositiveExpiration() {
         assertThatIllegalArgumentException().isThrownBy(() -> new JwtProperties(SECRET, null));
-        assertThatIllegalArgumentException().isThrownBy(() -> new JwtProperties(SECRET, Duration.ZERO));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new JwtProperties(SECRET, Duration.ZERO));
     }
 }

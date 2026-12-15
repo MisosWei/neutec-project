@@ -23,14 +23,14 @@ import org.springframework.test.web.servlet.MockMvc;
 @ActiveProfiles("test")
 class SwaggerAccessTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
     @Test
     void apiDocsIsPublic_andOnlyLoginNeedsNoToken() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.operationId").value("login"))
+                .andExpect(
+                        jsonPath("$.paths['/api/v1/auth/login'].post.operationId").value("login"))
                 .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.security").isEmpty())
                 .andExpect(jsonPath("$.security[0].bearerAuth").exists());
     }

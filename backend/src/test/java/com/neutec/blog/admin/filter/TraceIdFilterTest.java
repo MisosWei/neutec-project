@@ -30,9 +30,12 @@ class TraceIdFilterTest {
     @Test
     void clearsMdcWhenChainThrows() {
         try {
-            filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), (request, res) -> {
-                throw new IllegalStateException("boom");
-            });
+            filter.doFilter(
+                    new MockHttpServletRequest(),
+                    new MockHttpServletResponse(),
+                    (request, res) -> {
+                        throw new IllegalStateException("boom");
+                    });
         } catch (Exception ignored) {
             // 驗證 finally 區塊
         }

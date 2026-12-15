@@ -42,8 +42,11 @@ class SecurityAuditorAwareTest {
 
     @Test
     void returnsSystem_whenAnonymous() {
-        authenticate(new AnonymousAuthenticationToken(
-                "key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+        authenticate(
+                new AnonymousAuthenticationToken(
+                        "key",
+                        "anonymousUser",
+                        AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
 
         assertThat(auditorAware.getCurrentAuditor()).contains(SecurityAuditorAware.SYSTEM_USER_ID);
     }

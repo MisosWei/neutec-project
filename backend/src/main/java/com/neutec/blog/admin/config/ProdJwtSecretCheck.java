@@ -13,7 +13,8 @@ public class ProdJwtSecretCheck {
 
     public ProdJwtSecretCheck(JwtProperties properties) {
         if (properties.getSecret().contains(DEFAULT_SECRET_MARKER)) {
-            throw new IllegalStateException("JWT_SECRET must not be a default secret in the prod profile");
+            throw new IllegalStateException(
+                    "JWT_SECRET must not be a default secret in the prod profile");
         }
     }
 }

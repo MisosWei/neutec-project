@@ -48,19 +48,22 @@ import org.springframework.test.web.servlet.ResultActions;
 @ExtendWith(OutputCaptureExtension.class)
 class AuthControllerTest {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @MockitoBean
-    private IAuthService authService;
+    @MockitoBean private IAuthService authService;
 
     @Test
     void login_returnsToken_andLogsUserIdAndIp(CapturedOutput output) throws Exception {
         when(authService.login(any(), any()))
-                .thenReturn(new AuthResultDto(
-                        new LoginResponseDto(
-                                "token", "Bearer", 1800, new LoginUserDto(1L, "user@example.com", "User", UserRole.USER)),
-                        new RefreshTokenDto(1, "refresh", Instant.now().plusSeconds(60))));
+                .thenReturn(
+                        new AuthResultDto(
+                                new LoginResponseDto(
+                                        "token",
+                                        "Bearer",
+                                        1800,
+                                        new LoginUserDto(
+                                                1L, "user@example.com", "User", UserRole.USER)),
+                                new RefreshTokenDto(1, "refresh", Instant.now().plusSeconds(60))));
 
         login("{\"email\":\"user@example.com\",\"password\":\"secret\"}")
                 .andExpect(status().isOk())
@@ -79,7 +82,8 @@ class AuthControllerTest {
 
     @Test
     void login_returnsInvalidCredentials() throws Exception {
-        when(authService.login(any(), any())).thenThrow(new BusinessException(ErrorCode.INVALID_CREDENTIALS));
+        when(authService.login(any(), any()))
+                .thenThrow(new BusinessException(ErrorCode.INVALID_CREDENTIALS));
 
         login("{\"email\":\"user@example.com\",\"password\":\"wrong\"}")
                 .andExpect(status().isUnauthorized())
@@ -92,8 +96,10 @@ class AuthControllerTest {
         login("{\"email\":\"not-an-email\",\"password\":\"\"}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.errors[?(@.field == 'email')].message", hasItem("Email 格式不正確")))
-                .andExpect(jsonPath("$.errors[?(@.field == 'password')].message", hasItem("請輸入密碼")));
+                .andExpect(
+                        jsonPath("$.errors[?(@.field == 'email')].message", hasItem("Email 格式不正確")))
+                .andExpect(
+                        jsonPath("$.errors[?(@.field == 'password')].message", hasItem("請輸入密碼")));
         verifyNoInteractions(authService);
     }
 

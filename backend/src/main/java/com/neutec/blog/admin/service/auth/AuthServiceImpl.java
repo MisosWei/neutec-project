@@ -101,11 +101,12 @@ public class AuthServiceImpl implements IAuthService {
      * @return Token 與使用者資料
      */
     private AuthResultDto toResult(User user, RefreshTokenDto refreshToken) {
-        LoginResponseDto response = new LoginResponseDto(
-                jwtTokenService.issue(user.getId()),
-                TOKEN_TYPE,
-                jwtTokenService.expiresInSeconds(),
-                userMapper.toLoginUser(user));
+        LoginResponseDto response =
+                new LoginResponseDto(
+                        jwtTokenService.issue(user.getId()),
+                        TOKEN_TYPE,
+                        jwtTokenService.expiresInSeconds(),
+                        userMapper.toLoginUser(user));
         return new AuthResultDto(response, refreshToken);
     }
 }

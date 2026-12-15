@@ -35,25 +35,35 @@ class ValidationUtilsTest {
 
     @Test
     void simpleProperty() {
-        assertThat(singlePath(validator.validate(new Article("", List.of(), new Inner("ok"))))).isEqualTo("title");
+        assertThat(singlePath(validator.validate(new Article("", List.of(), new Inner("ok")))))
+                .isEqualTo("title");
     }
 
     @Test
     void listElementKeepsIndex() {
-        assertThat(singlePath(validator.validate(new Article("t", List.of("ok", ""), new Inner("ok")))))
+        assertThat(
+                        singlePath(
+                                validator.validate(
+                                        new Article("t", List.of("ok", ""), new Inner("ok")))))
                 .isEqualTo("tags[1]");
     }
 
     @Test
     void nestedPropertyKeepsPrefix() {
-        assertThat(singlePath(validator.validate(new Article("t", List.of(), new Inner(""))))).isEqualTo("inner.name");
+        assertThat(singlePath(validator.validate(new Article("t", List.of(), new Inner("")))))
+                .isEqualTo("inner.name");
     }
 
     @Test
     void methodParameterBeanSkipsMethodAndParameterNodes() throws Exception {
         Method method = Service.class.getDeclaredMethod("create", Article.class);
-        Set<ConstraintViolation<Service>> violations = validator.forExecutables()
-                .validateParameters(new Service(), method, new Object[] {new Article("t", List.of(""), new Inner("ok"))});
+        Set<ConstraintViolation<Service>> violations =
+                validator
+                        .forExecutables()
+                        .validateParameters(
+                                new Service(),
+                                method,
+                                new Object[] {new Article("t", List.of(""), new Inner("ok"))});
 
         assertThat(singlePath(violations)).isEqualTo("tags[0]");
     }
@@ -62,7 +72,9 @@ class ValidationUtilsTest {
     void methodParameterItselfUsesParameterName() throws Exception {
         Method method = Service.class.getDeclaredMethod("page", int.class);
         Set<ConstraintViolation<Service>> violations =
-                validator.forExecutables().validateParameters(new Service(), method, new Object[] {0});
+                validator
+                        .forExecutables()
+                        .validateParameters(new Service(), method, new Object[] {0});
 
         assertThat(singlePath(violations)).isEqualTo(method.getParameters()[0].getName());
     }
@@ -74,19 +86,16 @@ class ValidationUtilsTest {
 
     @Value
     static class Inner {
-        @NotBlank
-        String name;
+        @NotBlank String name;
     }
 
     @Value
     static class Article {
-        @NotBlank
-        String title;
+        @NotBlank String title;
 
         List<@NotBlank String> tags;
 
-        @Valid
-        Inner inner;
+        @Valid Inner inner;
     }
 
     static class Service {

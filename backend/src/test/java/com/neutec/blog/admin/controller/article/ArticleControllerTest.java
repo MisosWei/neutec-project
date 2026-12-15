@@ -56,16 +56,19 @@ class ArticleControllerTest {
     private static final String PATH = "/api/v1/articles";
     private static final String VALID = "{\"title\":\"t\",\"content\":\"c\",\"status\":\"DRAFT\"}";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @MockitoBean
-    private IArticleService articleService;
+    @MockitoBean private IArticleService articleService;
 
     @Test
     void allEndpointsRequireLogin() throws Exception {
         for (MockHttpServletRequestBuilder request :
-                List.of(get(PATH), get(PATH + "/1"), post(PATH), put(PATH + "/1"), delete(PATH + "/1"))) {
+                List.of(
+                        get(PATH),
+                        get(PATH + "/1"),
+                        post(PATH),
+                        put(PATH + "/1"),
+                        delete(PATH + "/1"))) {
             mockMvc.perform(request).andExpect(status().isUnauthorized());
         }
         verifyNoInteractions(articleService);
@@ -75,30 +78,33 @@ class ArticleControllerTest {
     void search_usesDefaults() throws Exception {
         perform(get(PATH)).andExpect(status().isOk());
 
-        verify(articleService).search(new ArticleSearchRequestDto(null, null, null, null, ZoneOffset.UTC, 1, 10));
+        verify(articleService)
+                .search(new ArticleSearchRequestDto(null, null, null, null, ZoneOffset.UTC, 1, 10));
     }
 
     @Test
     void search_acceptsAllFilters() throws Exception {
-        perform(get(PATH)
-                        .param("keyword", "a")
-                        .param("status", "DRAFT")
-                        .param("createdFrom", "2026-12-09")
-                        .param("createdTo", "2026-12-10")
-                        .param("timeZone", "Asia/Taipei")
-                        .param("page", "2")
-                        .param("size", "20"))
+        perform(
+                        get(PATH)
+                                .param("keyword", "a")
+                                .param("status", "DRAFT")
+                                .param("createdFrom", "2026-12-09")
+                                .param("createdTo", "2026-12-10")
+                                .param("timeZone", "Asia/Taipei")
+                                .param("page", "2")
+                                .param("size", "20"))
                 .andExpect(status().isOk());
 
         verify(articleService)
-                .search(new ArticleSearchRequestDto(
-                        "a",
-                        ArticleStatus.DRAFT,
-                        LocalDate.of(2026, 12, 9),
-                        LocalDate.of(2026, 12, 10),
-                        ZoneId.of("Asia/Taipei"),
-                        2,
-                        20));
+                .search(
+                        new ArticleSearchRequestDto(
+                                "a",
+                                ArticleStatus.DRAFT,
+                                LocalDate.of(2026, 12, 9),
+                                LocalDate.of(2026, 12, 10),
+                                ZoneId.of("Asia/Taipei"),
+                                2,
+                                20));
     }
 
     @Test
@@ -106,7 +112,8 @@ class ArticleControllerTest {
         perform(get(PATH).param("status", "").param("createdFrom", "").param("createdTo", ""))
                 .andExpect(status().isOk());
 
-        verify(articleService).search(new ArticleSearchRequestDto(null, null, null, null, ZoneOffset.UTC, 1, 10));
+        verify(articleService)
+                .search(new ArticleSearchRequestDto(null, null, null, null, ZoneOffset.UTC, 1, 10));
     }
 
     @ParameterizedTest
@@ -132,16 +139,17 @@ class ArticleControllerTest {
     @Test
     void create_returnsLocationAndPassesCurrentUser() throws Exception {
         when(articleService.create(any(), eq(7L)))
-                .thenReturn(new ArticleDetailDto(
-                        12L,
-                        "t",
-                        "c",
-                        ArticleStatus.DRAFT,
-                        List.of("vue"),
-                        new AuthorSummaryDto(7L, "User"),
-                        0L,
-                        Instant.parse("2026-12-10T05:30:00Z"),
-                        Instant.parse("2026-12-10T05:30:00Z")));
+                .thenReturn(
+                        new ArticleDetailDto(
+                                12L,
+                                "t",
+                                "c",
+                                ArticleStatus.DRAFT,
+                                List.of("vue"),
+                                new AuthorSummaryDto(7L, "User"),
+                                0L,
+                                Instant.parse("2026-12-10T05:30:00Z"),
+                                Instant.parse("2026-12-10T05:30:00Z")));
 
         perform(json(post(PATH), VALID))
                 .andExpect(status().isCreated())
@@ -166,18 +174,23 @@ class ArticleControllerTest {
 
     @Test
     void create_validatesLengths() throws Exception {
-        String tags = IntStream.range(0, 11).mapToObj(i -> "\"t" + i + "\"").collect(Collectors.joining(","));
-        perform(json(
-                        post(PATH),
-                        "{\"title\":\"%s\",\"content\":\"%s\",\"tags\":[%s],\"status\":\"DRAFT\"}"
-                                .formatted("x".repeat(101), "x".repeat(10_001), tags)))
+        String tags =
+                IntStream.range(0, 11)
+                        .mapToObj(i -> "\"t" + i + "\"")
+                        .collect(Collectors.joining(","));
+        perform(
+                        json(
+                                post(PATH),
+                                "{\"title\":\"%s\",\"content\":\"%s\",\"tags\":[%s],\"status\":\"DRAFT\"}"
+                                        .formatted("x".repeat(101), "x".repeat(10_001), tags)))
                 .andExpect(error("title", "標題不可超過 100 字"))
                 .andExpect(error("content", "內容不可超過 10000 字"))
                 .andExpect(error("tags", "標籤最多 10 個"));
-        perform(json(
-                        post(PATH),
-                        "{\"title\":\"t\",\"content\":\"c\",\"tags\":[\"%s\"],\"status\":\"DRAFT\"}"
-                                .formatted("x".repeat(51))))
+        perform(
+                        json(
+                                post(PATH),
+                                "{\"title\":\"t\",\"content\":\"c\",\"tags\":[\"%s\"],\"status\":\"DRAFT\"}"
+                                        .formatted("x".repeat(51))))
                 .andExpect(error("tags[0]", "標籤不可超過 50 字"));
     }
 
@@ -206,11 +219,13 @@ class ArticleControllerTest {
         return mockMvc.perform(request.with(jwt().jwt(jwt -> jwt.subject("7"))));
     }
 
-    private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {
+    private static MockHttpServletRequestBuilder json(
+            MockHttpServletRequestBuilder request, String body) {
         return request.contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
-    private static org.springframework.test.web.servlet.ResultMatcher error(String field, String message) {
+    private static org.springframework.test.web.servlet.ResultMatcher error(
+            String field, String message) {
         return jsonPath("$.errors[?(@.field == '" + field + "')].message", hasItem(message));
     }
 }

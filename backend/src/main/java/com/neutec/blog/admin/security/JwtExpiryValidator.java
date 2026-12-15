@@ -1,7 +1,6 @@
 package com.neutec.blog.admin.security;
 
 import java.time.Instant;
-
 import org.jspecify.annotations.NonNull;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -27,7 +26,8 @@ class JwtExpiryValidator implements OAuth2TokenValidator<Jwt> {
                     new OAuth2Error("invalid_token", "Missing exp claim", null));
         }
         if (!Instant.now().isBefore(expiresAt)) {
-            return OAuth2TokenValidatorResult.failure(new OAuth2Error(TOKEN_EXPIRED, "Token expired", null));
+            return OAuth2TokenValidatorResult.failure(
+                    new OAuth2Error(TOKEN_EXPIRED, "Token expired", null));
         }
         return OAuth2TokenValidatorResult.success();
     }

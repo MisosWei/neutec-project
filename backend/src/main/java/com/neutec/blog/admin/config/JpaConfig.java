@@ -17,7 +17,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @Configuration(proxyBeanMethods = false)
 @EnableJpaRepositories(basePackages = "com.neutec.blog.admin.repository")
 @EntityScan(basePackages = "com.neutec.blog.admin.entity")
-@EnableJpaAuditing(auditorAwareRef = "securityAuditorAware", dateTimeProviderRef = "auditingDateTimeProvider")
+@EnableJpaAuditing(
+        auditorAwareRef = "securityAuditorAware",
+        dateTimeProviderRef = "auditingDateTimeProvider")
 public class JpaConfig {
 
     /**

@@ -26,7 +26,8 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
 
     private final HandlerExceptionResolver resolver;
 
-    public SecurityErrorHandler(@Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
+    public SecurityErrorHandler(
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver) {
         this.resolver = resolver;
     }
 
@@ -38,9 +39,15 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
      * @param ex 例外
      */
     @Override
-    public void commence(@NonNull HttpServletRequest request, HttpServletResponse response, @NonNull AuthenticationException ex) {
+    public void commence(
+            @NonNull HttpServletRequest request,
+            HttpServletResponse response,
+            @NonNull AuthenticationException ex) {
         response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
-        resolve(request, response, isExpired(ex) ? ErrorCode.TOKEN_EXPIRED : ErrorCode.UNAUTHENTICATED);
+        resolve(
+                request,
+                response,
+                isExpired(ex) ? ErrorCode.TOKEN_EXPIRED : ErrorCode.UNAUTHENTICATED);
     }
 
     /**
@@ -51,7 +58,10 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
      * @param ex 例外
      */
     @Override
-    public void handle(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull AccessDeniedException ex) {
+    public void handle(
+            @NonNull HttpServletRequest request,
+            @NonNull HttpServletResponse response,
+            @NonNull AccessDeniedException ex) {
         resolve(request, response, ErrorCode.FORBIDDEN);
     }
 
@@ -75,6 +85,7 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
     private static boolean isExpired(AuthenticationException ex) {
         return ex.getCause() instanceof JwtValidationException e
                 && e.getErrors().stream()
-                        .anyMatch(error -> JwtExpiryValidator.TOKEN_EXPIRED.equals(error.getErrorCode()));
+                        .anyMatch(error ->
+                                JwtExpiryValidator.TOKEN_EXPIRED.equals(error.getErrorCode()));
     }
 }

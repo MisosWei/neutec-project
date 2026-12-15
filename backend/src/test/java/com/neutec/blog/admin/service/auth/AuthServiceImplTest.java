@@ -37,28 +37,28 @@ class AuthServiceImplTest {
 
     private static final String EMAIL = "user@example.com";
 
-    @Mock
-    private IUserRepository userRepository;
+    @Mock private IUserRepository userRepository;
 
-    @Mock
-    private PasswordEncoder passwordEncoder;
+    @Mock private PasswordEncoder passwordEncoder;
 
-    @Mock
-    private JwtTokenService jwtTokenService;
+    @Mock private JwtTokenService jwtTokenService;
 
-    @Mock
-    private IRefreshTokenService refreshTokenService;
+    @Mock private IRefreshTokenService refreshTokenService;
 
-    @Mock
-    private IUserMapper userMapper;
+    @Mock private IUserMapper userMapper;
 
     private AuthServiceImpl authService;
 
     @BeforeEach
     void setUp() {
         when(passwordEncoder.encode(anyString())).thenReturn("dummy-hash");
-        authService = new AuthServiceImpl(
-                userRepository, passwordEncoder, jwtTokenService, refreshTokenService, userMapper);
+        authService =
+                new AuthServiceImpl(
+                        userRepository,
+                        passwordEncoder,
+                        jwtTokenService,
+                        refreshTokenService,
+                        userMapper);
     }
 
     @Test
@@ -76,8 +76,10 @@ class AuthServiceImplTest {
         AuthResultDto result = authService.login(new LoginRequestDto(EMAIL, "secret"), "previous");
 
         assertThat(result)
-                .isEqualTo(new AuthResultDto(
-                        new LoginResponseDto("token", "Bearer", 1800, loginUser), refreshToken));
+                .isEqualTo(
+                        new AuthResultDto(
+                                new LoginResponseDto("token", "Bearer", 1800, loginUser),
+                                refreshToken));
         verify(refreshTokenService).revoke("previous");
     }
 
@@ -99,7 +101,8 @@ class AuthServiceImplTest {
     }
 
     private void assertInvalidCredentials(String password) {
-        assertThatThrownBy(() -> authService.login(new LoginRequestDto(EMAIL, password), "previous"))
+        assertThatThrownBy(
+                        () -> authService.login(new LoginRequestDto(EMAIL, password), "previous"))
                 .isInstanceOfSatisfying(
                         BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_CREDENTIALS));

@@ -43,23 +43,22 @@ class LoginIntegrationTest {
 
     private static final String PROTECTED_PATH = "/api/v1/does-not-exist";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private JwtEncoder jwtEncoder;
+    @Autowired private JwtEncoder jwtEncoder;
 
     @Test
     void seedAccountCanLogin_andTokenGrantsAccess() throws Exception {
-        String body = login(post("/api/v1/auth/login"), "ADMIN@example.com", "admin")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.expiresIn").value(1800))
-                .andExpect(jsonPath("$.user.email").value("admin@example.com"))
-                .andExpect(jsonPath("$.user.displayName").value("Admin"))
-                .andExpect(jsonPath("$.user.role").value("ADMIN"))
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
+        String body =
+                login(post("/api/v1/auth/login"), "ADMIN@example.com", "admin")
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.expiresIn").value(1800))
+                        .andExpect(jsonPath("$.user.email").value("admin@example.com"))
+                        .andExpect(jsonPath("$.user.displayName").value("Admin"))
+                        .andExpect(jsonPath("$.user.role").value("ADMIN"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
 
         getWithToken(JsonPath.read(body, "$.accessToken"))
                 .andExpect(status().isNotFound())
@@ -70,7 +69,9 @@ class LoginIntegrationTest {
     void seedArticlesBelongToUsers_notAdmin() throws Exception {
         String token = token(Instant.now(), Instant.now().plusSeconds(60));
 
-        mockMvc.perform(get("/api/v1/articles").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        mockMvc.perform(
+                        get("/api/v1/articles")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(15))
                 .andExpect(jsonPath("$.totalPages").value(2))
@@ -109,8 +110,9 @@ class LoginIntegrationTest {
 
     @Test
     void loginIgnoresExpiredToken() throws Exception {
-        MockHttpServletRequestBuilder request = post("/api/v1/auth/login")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken());
+        MockHttpServletRequestBuilder request =
+                post("/api/v1/auth/login")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + expiredToken());
 
         login(request, "admin@example.com", "admin").andExpect(status().isOk());
     }
@@ -154,14 +156,18 @@ class LoginIntegrationTest {
         mockMvc.perform(get("/v3/api-docs")).andExpect(status().isUnauthorized());
     }
 
-    private ResultActions login(MockHttpServletRequestBuilder request, String email, String password)
-            throws Exception {
-        return mockMvc.perform(request.contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, password)));
+    private ResultActions login(
+            MockHttpServletRequestBuilder request, String email, String password) throws Exception {
+        return mockMvc.perform(
+                request.contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                "{\"email\":\"%s\",\"password\":\"%s\"}"
+                                        .formatted(email, password)));
     }
 
     private ResultActions getWithToken(String token) throws Exception {
-        return mockMvc.perform(get(PROTECTED_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+        return mockMvc.perform(
+                get(PROTECTED_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
 
     private String expiredToken() {
@@ -169,14 +175,12 @@ class LoginIntegrationTest {
     }
 
     private String token(Instant issuedAt, Instant expiresAt) {
-        JwtClaimsSet claims = JwtClaimsSet.builder()
-                .subject("1")
-                .issuedAt(issuedAt)
-                .expiresAt(expiresAt)
-                .build();
+        JwtClaimsSet claims =
+                JwtClaimsSet.builder().subject("1").issuedAt(issuedAt).expiresAt(expiresAt).build();
         return jwtEncoder
-                .encode(JwtEncoderParameters.from(
-                        JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+                .encode(
+                        JwtEncoderParameters.from(
+                                JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
     }
 }

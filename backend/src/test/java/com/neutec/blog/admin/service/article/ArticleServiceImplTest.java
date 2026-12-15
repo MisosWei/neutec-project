@@ -38,20 +38,15 @@ class ArticleServiceImplTest {
     private static final long AUTHOR_ID = 1;
     private static final long OTHER_ID = 2;
 
-    @Mock
-    private IArticleRepository articleRepository;
+    @Mock private IArticleRepository articleRepository;
 
-    @Mock
-    private IUserRepository userRepository;
+    @Mock private IUserRepository userRepository;
 
-    @Mock
-    private ITagService tagService;
+    @Mock private ITagService tagService;
 
-    @Mock
-    private IArticleMapper articleMapper;
+    @Mock private IArticleMapper articleMapper;
 
-    @InjectMocks
-    private ArticleServiceImpl articleService;
+    @InjectMocks private ArticleServiceImpl articleService;
 
     @Test
     void get_rejectsMissingArticle() {
@@ -62,8 +57,11 @@ class ArticleServiceImplTest {
     void create_rejectsMissingUser() {
         assertError(
                 ErrorCode.UNAUTHENTICATED,
-                () -> articleService.create(
-                        new ArticleCreateRequestDto("t", "c", List.of(), ArticleStatus.DRAFT), AUTHOR_ID));
+                () ->
+                        articleService.create(
+                                new ArticleCreateRequestDto(
+                                        "t", "c", List.of(), ArticleStatus.DRAFT),
+                                AUTHOR_ID));
         verifyNoInteractions(articleRepository);
     }
 
@@ -78,7 +76,8 @@ class ArticleServiceImplTest {
 
         articleService.update(
                 ARTICLE_ID,
-                new ArticleUpdateRequestDto(" new ", "body", List.of(" a", "b "), ArticleStatus.PUBLISHED, 3L),
+                new ArticleUpdateRequestDto(
+                        " new ", "body", List.of(" a", "b "), ArticleStatus.PUBLISHED, 3L),
                 AUTHOR_ID);
 
         assertThat(article.getTitle()).isEqualTo("new");
@@ -90,14 +89,18 @@ class ArticleServiceImplTest {
 
     @Test
     void update_rejectsMissingArticle() {
-        assertError(ErrorCode.ARTICLE_NOT_FOUND, () -> articleService.update(ARTICLE_ID, update(0), AUTHOR_ID));
+        assertError(
+                ErrorCode.ARTICLE_NOT_FOUND,
+                () -> articleService.update(ARTICLE_ID, update(0), AUTHOR_ID));
     }
 
     @Test
     void update_rejectsOtherUser_beforeCheckingVersion() {
         existingArticle(3L);
 
-        assertError(ErrorCode.ARTICLE_FORBIDDEN, () -> articleService.update(ARTICLE_ID, update(99), OTHER_ID));
+        assertError(
+                ErrorCode.ARTICLE_FORBIDDEN,
+                () -> articleService.update(ARTICLE_ID, update(99), OTHER_ID));
         verify(articleRepository, never()).saveAndFlush(any());
     }
 
@@ -106,7 +109,8 @@ class ArticleServiceImplTest {
         existingArticle(3L);
 
         assertError(
-                ErrorCode.ARTICLE_VERSION_CONFLICT, () -> articleService.update(ARTICLE_ID, update(2), AUTHOR_ID));
+                ErrorCode.ARTICLE_VERSION_CONFLICT,
+                () -> articleService.update(ARTICLE_ID, update(2), AUTHOR_ID));
         verify(articleRepository, never()).saveAndFlush(any());
     }
 
@@ -144,7 +148,6 @@ class ArticleServiceImplTest {
     private static void assertError(ErrorCode code, ThrowingCallable callable) {
         assertThatThrownBy(callable)
                 .isInstanceOfSatisfying(
-                        BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(code));
+                        BusinessException.class, e -> assertThat(e.getErrorCode()).isEqualTo(code));
     }
 }

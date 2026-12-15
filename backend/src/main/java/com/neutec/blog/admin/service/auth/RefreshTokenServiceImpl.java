@@ -56,7 +56,8 @@ public class RefreshTokenServiceImpl implements IRefreshTokenService {
     @Transactional(noRollbackFor = BusinessException.class)
     public RefreshTokenDto rotate(String value) {
         RefreshToken token =
-                findForUpdate(value).orElseThrow(() -> new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID));
+                findForUpdate(value)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID));
         Instant now = Instant.now();
         if (!now.isBefore(token.getExpireDatetime())) {
             throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID);
@@ -64,7 +65,10 @@ public class RefreshTokenServiceImpl implements IRefreshTokenService {
         if (token.getUseDatetime() == null) {
             token.setUseDatetime(now);
         } else if (now.isAfter(token.getUseDatetime().plus(properties.getReuseGrace()))) {
-            log.warn("Refresh token reused: userId={} sessionId={}", token.getUserId(), token.getSessionId());
+            log.warn(
+                    "Refresh token reused: userId={} sessionId={}",
+                    token.getUserId(),
+                    token.getSessionId());
             refreshTokenRepository.deleteSession(token.getSessionId());
             throw new BusinessException(ErrorCode.REFRESH_TOKEN_INVALID);
         }
@@ -79,7 +83,8 @@ public class RefreshTokenServiceImpl implements IRefreshTokenService {
     @Override
     @Transactional
     public void revoke(String value) {
-        findForUpdate(value).ifPresent(token -> refreshTokenRepository.deleteSession(token.getSessionId()));
+        findForUpdate(value)
+                .ifPresent(token -> refreshTokenRepository.deleteSession(token.getSessionId()));
     }
 
     /**

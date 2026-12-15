@@ -20,10 +20,12 @@ public class RefreshTokenProperties {
 
     public RefreshTokenProperties(Duration expiration, Duration reuseGrace, boolean cookieSecure) {
         if (expiration == null || expiration.toSeconds() < 1) {
-            throw new IllegalArgumentException("app.refresh-token.expiration must be at least 1 second");
+            throw new IllegalArgumentException(
+                    "app.refresh-token.expiration must be at least 1 second");
         }
         if (reuseGrace == null || reuseGrace.isNegative()) {
-            throw new IllegalArgumentException("app.refresh-token.reuse-grace must not be negative");
+            throw new IllegalArgumentException(
+                    "app.refresh-token.reuse-grace must not be negative");
         }
         this.expiration = expiration;
         this.reuseGrace = reuseGrace;

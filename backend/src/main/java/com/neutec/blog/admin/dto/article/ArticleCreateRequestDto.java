@@ -23,7 +23,10 @@ public class ArticleCreateRequestDto {
     String content;
 
     @Size(max = 10, message = "{article.tags.size}")
-    List<@NotBlank(message = "{article.tag.notBlank}") @Size(max = 50, message = "{article.tag.size}") String> tags;
+    List<
+                    @NotBlank(message = "{article.tag.notBlank}")
+                    @Size(max = 50, message = "{article.tag.size}") String>
+            tags;
 
     @NotNull(message = "{article.status.notNull}")
     ArticleStatus status;

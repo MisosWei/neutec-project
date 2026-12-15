@@ -45,19 +45,17 @@ class RefreshTokenIntegrationTest {
 
     private static final String NAME = "refresh_token";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+    @Autowired private JdbcTemplate jdbcTemplate;
 
-    @MockitoSpyBean
-    private JwtTokenService jwtTokenService;
+    @MockitoSpyBean private JwtTokenService jwtTokenService;
 
     @BeforeEach
     void reset() {
         jdbcTemplate.update("DELETE FROM refresh_tokens");
-        jdbcTemplate.update("UPDATE users SET is_deleted = false, delete_user = NULL, delete_datetime = NULL");
+        jdbcTemplate.update(
+                "UPDATE users SET is_deleted = false, delete_user = NULL, delete_datetime = NULL");
     }
 
     @Test
@@ -75,26 +73,33 @@ class RefreshTokenIntegrationTest {
     void refresh_returnsUsableAccessToken_andRotatesWithoutExtendingExpiry() throws Exception {
         String first = login();
 
-        ResultActions result = refresh(first)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.expiresIn").value(1800))
-                .andExpect(jsonPath("$.user.email").value("admin@example.com"));
+        ResultActions result =
+                refresh(first)
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.expiresIn").value(1800))
+                        .andExpect(jsonPath("$.user.email").value("admin@example.com"));
         String second = cookieOf(result);
 
         assertThat(second).isNotEqualTo(first);
-        assertThat(count("SELECT count(DISTINCT expire_datetime) FROM refresh_tokens")).isEqualTo(1);
+        assertThat(count("SELECT count(DISTINCT expire_datetime) FROM refresh_tokens"))
+                .isEqualTo(1);
         assertThat(count("SELECT count(DISTINCT session_id) FROM refresh_tokens")).isEqualTo(1);
-        String token = JsonPath.read(result.andReturn().getResponse().getContentAsString(), "$.accessToken");
-        mockMvc.perform(get("/api/v1/articles").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+        String token =
+                JsonPath.read(
+                        result.andReturn().getResponse().getContentAsString(), "$.accessToken");
+        mockMvc.perform(
+                        get("/api/v1/articles")
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
         refresh(second).andExpect(status().isOk());
     }
 
     @Test
     void refresh_ignoresInvalidAccessToken() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/refresh")
-                        .cookie(new Cookie(NAME, login()))
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer invalid"))
+        mockMvc.perform(
+                        post("/api/v1/auth/refresh")
+                                .cookie(new Cookie(NAME, login()))
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer invalid"))
                 .andExpect(status().isOk());
     }
 
@@ -109,7 +114,8 @@ class RefreshTokenIntegrationTest {
     @Test
     void refresh_rejectsExpiredToken() throws Exception {
         String value = login();
-        jdbcTemplate.update("UPDATE refresh_tokens SET expire_datetime = now() - interval '1 second'");
+        jdbcTemplate.update(
+                "UPDATE refresh_tokens SET expire_datetime = now() - interval '1 second'");
 
         assertInvalid(value);
     }
@@ -127,7 +133,8 @@ class RefreshTokenIntegrationTest {
         String other = login();
         String stolen = login();
         String latest = cookieOf(refresh(stolen));
-        jdbcTemplate.update("UPDATE refresh_tokens SET use_datetime = use_datetime - interval '11 seconds'");
+        jdbcTemplate.update(
+                "UPDATE refresh_tokens SET use_datetime = use_datetime - interval '11 seconds'");
 
         assertInvalid(stolen);
         assertInvalid(latest);
@@ -142,7 +149,8 @@ class RefreshTokenIntegrationTest {
         refresh(value).andExpect(status().isInternalServerError());
 
         assertThat(count("SELECT count(*) FROM refresh_tokens")).isEqualTo(1);
-        assertThat(count("SELECT count(*) FROM refresh_tokens WHERE use_datetime IS NULL")).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM refresh_tokens WHERE use_datetime IS NULL"))
+                .isEqualTo(1);
     }
 
     @Test
@@ -169,8 +177,9 @@ class RefreshTokenIntegrationTest {
     @Test
     void refresh_rejectsDeletedUser() throws Exception {
         String value = login();
-        jdbcTemplate.update("UPDATE users SET is_deleted = true, delete_user = 0, delete_datetime = now()"
-                + " WHERE email = 'admin@example.com'");
+        jdbcTemplate.update(
+                "UPDATE users SET is_deleted = true, delete_user = 0, delete_datetime = now()"
+                        + " WHERE email = 'admin@example.com'");
 
         assertInvalid(value);
         assertThat(count("SELECT count(*) FROM refresh_tokens")).isZero();
@@ -197,7 +206,8 @@ class RefreshTokenIntegrationTest {
     @Test
     void login_deletesOnlyExpiredTokensOfTheUser() throws Exception {
         login();
-        jdbcTemplate.update("UPDATE refresh_tokens SET expire_datetime = now() - interval '1 second'");
+        jdbcTemplate.update(
+                "UPDATE refresh_tokens SET expire_datetime = now() - interval '1 second'");
         login();
         login();
 
@@ -214,16 +224,20 @@ class RefreshTokenIntegrationTest {
                 CountDownLatch start = new CountDownLatch(1);
                 List<Future<?>> futures = new ArrayList<>();
                 for (String value : new String[] {first, second, second}) {
-                    futures.add(executor.submit(() -> {
-                        start.await();
-                        return refresh(value).andReturn();
-                    }));
+                    futures.add(
+                            executor.submit(() -> {
+                                start.await();
+                                return refresh(value).andReturn();
+                            }));
                 }
-                futures.add(executor.submit(() -> {
-                    start.await();
-                    return mockMvc.perform(post("/api/v1/auth/logout").cookie(new Cookie(NAME, second)))
-                            .andExpect(status().isNoContent());
-                }));
+                futures.add(
+                        executor.submit(() -> {
+                            start.await();
+                            return mockMvc.perform(
+                                            post("/api/v1/auth/logout")
+                                                    .cookie(new Cookie(NAME, second)))
+                                    .andExpect(status().isNoContent());
+                        }));
                 start.countDown();
                 for (Future<?> future : futures) {
                     future.get();
@@ -245,10 +259,13 @@ class RefreshTokenIntegrationTest {
     }
 
     private ResultActions performLogin(String password, String previous) throws Exception {
-        return mockMvc.perform(post("/api/v1/auth/login")
-                .cookie(new Cookie(NAME, previous))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"email\":\"admin@example.com\",\"password\":\"%s\"}".formatted(password)));
+        return mockMvc.perform(
+                post("/api/v1/auth/login")
+                        .cookie(new Cookie(NAME, previous))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                "{\"email\":\"admin@example.com\",\"password\":\"%s\"}"
+                                        .formatted(password)));
     }
 
     private ResultActions refresh(String value) throws Exception {

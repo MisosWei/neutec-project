@@ -38,7 +38,9 @@ public class SecurityAuditorAware implements AuditorAware<Long> {
             return Optional.of(Long.valueOf(authentication.getName()));
         } catch (NumberFormatException e) {
             throw new IllegalStateException(
-                    "Authenticated principal name must be the numeric user id: " + authentication.getName(), e);
+                    "Authenticated principal name must be the numeric user id: "
+                            + authentication.getName(),
+                    e);
         }
     }
 }

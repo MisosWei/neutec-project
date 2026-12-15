@@ -33,12 +33,17 @@ class ProdJwtSecretCheckTest {
     void dev_acceptsSecretFromEnvFile() throws IOException {
         runner(envFileSecret())
                 .withPropertyValues("spring.profiles.active=dev")
-                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ProdJwtSecretCheck.class));
+                .run(context ->
+                        assertThat(context)
+                                .hasNotFailed()
+                                .doesNotHaveBean(ProdJwtSecretCheck.class));
     }
 
     private static ApplicationContextRunner runner(String secret) {
         return new ApplicationContextRunner()
-                .withBean(JwtProperties.class, () -> new JwtProperties(secret, Duration.ofMinutes(30)))
+                .withBean(
+                        JwtProperties.class,
+                        () -> new JwtProperties(secret, Duration.ofMinutes(30)))
                 .withUserConfiguration(ProdJwtSecretCheck.class);
     }
 

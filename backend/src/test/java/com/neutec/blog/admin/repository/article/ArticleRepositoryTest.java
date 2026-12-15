@@ -32,14 +32,11 @@ import org.springframework.test.context.ContextConfiguration;
 @ActiveProfiles("test")
 class ArticleRepositoryTest {
 
-    @Autowired
-    private IArticleRepository articleRepository;
+    @Autowired private IArticleRepository articleRepository;
 
-    @Autowired
-    private IUserRepository userRepository;
+    @Autowired private IUserRepository userRepository;
 
-    @Autowired
-    private TestEntityManager entityManager;
+    @Autowired private TestEntityManager entityManager;
 
     private User author;
 
@@ -65,9 +62,17 @@ class ArticleRepositoryTest {
     @ParameterizedTest
     @CsvSource(
             delimiter = '|',
-            value = {"vUE|Vue 入門", "%|覆蓋率 100%", "_|snake_case", "\\|C:\\path", "入門|Vue 入門", "nothing|"})
+            value = {
+                "vUE|Vue 入門",
+                "%|覆蓋率 100%",
+                "_|snake_case",
+                "\\|C:\\path",
+                "入門|Vue 入門",
+                "nothing|"
+            })
     void contains_ignoresCase_andTreatsWildcardsAsText(String keyword, String expected) {
-        List<Article> result = articleRepository.findAll(ContainsSpecification.contains("title", keyword));
+        List<Article> result =
+                articleRepository.findAll(ContainsSpecification.contains("title", keyword));
 
         assertThat(result)
                 .extracting(Article::getTitle)
@@ -77,9 +82,12 @@ class ArticleRepositoryTest {
     @Test
     void findAll_fetchesAuthor() {
         Page<Article> page =
-                articleRepository.findAll(ContainsSpecification.contains("title", " "), PageRequest.of(0, 2));
+                articleRepository.findAll(
+                        ContainsSpecification.contains("title", " "), PageRequest.of(0, 2));
 
         assertThat(page.getTotalElements()).isEqualTo(4);
-        assertThat(page.getContent()).hasSize(2).allMatch(article -> Hibernate.isInitialized(article.getAuthor()));
+        assertThat(page.getContent())
+                .hasSize(2)
+                .allMatch(article -> Hibernate.isInitialized(article.getAuthor()));
     }
 }

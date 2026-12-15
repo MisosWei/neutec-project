@@ -104,7 +104,8 @@ public class AuthController {
      * @return 回應內容
      */
     private LoginResponseDto respond(AuthResultDto result, HttpServletResponse httpResponse) {
-        httpResponse.addHeader(HttpHeaders.SET_COOKIE, refreshTokenCookie.create(result.getRefreshToken()));
+        httpResponse.addHeader(
+                HttpHeaders.SET_COOKIE, refreshTokenCookie.create(result.getRefreshToken()));
         return result.getResponse();
     }
 }

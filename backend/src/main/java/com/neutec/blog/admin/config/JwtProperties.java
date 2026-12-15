@@ -14,15 +14,15 @@ public class JwtProperties {
     private static final int MIN_SECRET_BYTES = 32;
 
     /** 簽章金鑰，至少 32 bytes。 */
-    @ToString.Exclude
-    String secret;
+    @ToString.Exclude String secret;
 
     /** Access Token 有效時間，至少 1 秒。 */
     Duration expiration;
 
     public JwtProperties(String secret, Duration expiration) {
         if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
-            throw new IllegalArgumentException("app.jwt.secret must be at least " + MIN_SECRET_BYTES + " bytes");
+            throw new IllegalArgumentException(
+                    "app.jwt.secret must be at least " + MIN_SECRET_BYTES + " bytes");
         }
         if (expiration == null || expiration.toSeconds() < 1) {
             throw new IllegalArgumentException("app.jwt.expiration must be at least 1 second");
