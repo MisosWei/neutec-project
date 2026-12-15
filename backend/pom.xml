@@ -24,6 +24,8 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
         <jacoco.version>0.8.16</jacoco.version>
+        <spotless.version>3.12.0</spotless.version>
+        <google-java-format.version>2.0.0</google-java-format.version>
         <!-- JaCoCo 整體 Line Coverage 門檻 -->
         <jacoco.line.coverage.minimum>0.80</jacoco.line.coverage.minimum>
     </properties>
@@ -241,6 +243,23 @@
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+
+            <!-- 程式碼格式：spotless:apply 格式化，spotless:check 檢查 -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>${spotless.version}</version>
+                <configuration>
+                    <java>
+                        <!-- 4 個空白縮排、每行最多 100 字元，並移除未使用的 import；不調整 Javadoc 的排版 -->
+                        <googleJavaFormat>
+                            <version>${google-java-format.version}</version>
+                            <style>AOSP</style>
+                            <formatJavadoc>false</formatJavadoc>
+                        </googleJavaFormat>
+                    </java>
+                </configuration>
             </plugin>
         </plugins>
     </build>
