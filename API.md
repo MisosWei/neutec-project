@@ -41,7 +41,7 @@
 | 時間 | ISO-8601 UTC 格式，如 `"2026-12-10T05:30:00Z"`；由前端轉為使用者當地時間顯示 |
 | 列舉值 | 大寫字串，如 `"DRAFT"`、`"PUBLISHED"` |
 | 認證 | 除登入、換發與登出外，所有 API 必須帶 `Authorization: Bearer <accessToken>` |
-| 錯誤 | 一律使用 [ProblemDetail（RFC 7807）](#錯誤格式) 格式 |
+| 錯誤 | 一律使用 [ProblemDetail（RFC 9457）](#錯誤格式) 格式 |
 | 錯誤訊息語系 | 繁體中文，前端可直接顯示 |
 | 追蹤碼 | 所有回應（含成功）皆帶 `X-Trace-Id` header；後端 log 每一行記錄相同的值 |
 
@@ -436,15 +436,15 @@
 
 ## 錯誤格式
 
-所有錯誤回應皆使用 ProblemDetail（RFC 7807），`Content-Type: application/problem+json`。
+所有錯誤回應皆使用 ProblemDetail（RFC 9457），`Content-Type: application/problem+json`。
 
 | 欄位 | 來源 | 說明 |
 |---|---|---|
-| `type` | RFC 7807 | 錯誤類型 URI，固定為 `"about:blank"` |
-| `title` | RFC 7807 | HTTP 狀態的簡短描述 |
-| `status` | RFC 7807 | HTTP 狀態碼 |
-| `detail` | RFC 7807 | 錯誤說明（繁體中文） |
-| `instance` | RFC 7807 | 發生錯誤的請求路徑 |
+| `type` | RFC 9457 | 錯誤類型 URI，固定為 `"about:blank"` |
+| `title` | RFC 9457 | HTTP 狀態的簡短描述 |
+| `status` | RFC 9457 | HTTP 狀態碼 |
+| `detail` | RFC 9457 | 錯誤說明（繁體中文） |
+| `instance` | RFC 9457 | 發生錯誤的請求路徑 |
 | `code` | 擴充 | [錯誤代碼](#錯誤代碼)，前端依此判斷處理方式 |
 | `errors` | 擴充 | 欄位驗證錯誤清單，僅 `VALIDATION_FAILED` 時出現 |
 | `traceId` | 擴充 | 追蹤碼，僅 500 錯誤時出現於 body；值與 `X-Trace-Id` header 相同 |

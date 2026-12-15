@@ -228,7 +228,7 @@ API 規則見 [API.md — Token 規則](../API.md#token-規則)，以下為實�
 
 - `ErrorCode` 列舉集中管理所有錯誤代碼與對應的 HTTP 狀態碼，代碼清單以 [API.md — 錯誤代碼](../API.md#錯誤代碼) 為準
 - Service 層發生業務錯誤時拋出 `BusinessException(ErrorCode)`
-- `GlobalExceptionHandler`（`@RestControllerAdvice`）統一轉換為 ProblemDetail（RFC 7807）格式回傳，擴充欄位 `code`、`errors`、`traceId`，格式詳見 [API.md — 錯誤格式](../API.md#錯誤格式)
+- `GlobalExceptionHandler`（`@RestControllerAdvice`）統一轉換為 ProblemDetail（RFC 9457）格式回傳，擴充欄位 `code`、`errors`、`traceId`，格式詳見 [API.md — 錯誤格式](../API.md#錯誤格式)
 - Spring Security 的 401 / 403 處理器也輸出相同格式；Token 過期回傳 `TOKEN_EXPIRED`，其餘驗證失敗回傳 `UNAUTHENTICATED`
 - 例外與錯誤代碼的對應：
 

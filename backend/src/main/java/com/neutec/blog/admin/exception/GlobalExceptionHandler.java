@@ -43,7 +43,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.util.DisconnectedClientHelper;
 
 /**
- * 將所有例外轉換為 ProblemDetail（RFC 7807），格式見 API.md「錯誤格式」。
+ * 將所有例外轉換為 ProblemDetail（RFC 9457），格式見 API.md「錯誤格式」。
  *
  * <p>擴充欄位：{@code code}（{@link ErrorCode}）、{@code errors}（僅 {@link ErrorCode#VALIDATION_FAILED}）、
  * {@code traceId}（僅 {@link ErrorCode#INTERNAL_ERROR}）。所有 5xx 錯誤皆寫入 ERROR log。
