@@ -27,7 +27,7 @@ docker compose up --build -d    # 使用 Podman 時為 podman compose up --build
 - 僅於 `local` / `dev` / `sit` 載入資料；`prod` 不載入測試資料，啟動後沒有可登入的帳號
 - 第一次啟動需下載映像檔與套件，並打包前後端，需等待數分鐘
 - 停止並刪除資料：`docker compose down -v`
-- 環境變數、開發模式與正式環境的說明見[本地執行方式](#本地執行方式)
+- 環境變數與開發模式的說明見[本地執行方式](#本地執行方式)
 
 ---
 
@@ -176,7 +176,7 @@ Access Token 過期 → 後端回 401 TOKEN_EXPIRED
 
 | 模式 | 用途 | 方式 |
 |---|---|---|
-| 開發模式 | 日常開發，修改即時生效 | Compose 只啟動 db；後端 `mvn spring-boot:run`、前端 `npm run dev`（Vite proxy 將 `/api` 轉給後端） |
+| 開發模式 | 日常開發，修改即時生效 | Compose 只啟動 db；後端 `./mvnw spring-boot:run`、前端 `npm run dev`（Vite proxy 將 `/api` 轉給後端） |
 | 完整模式 | 交付、測試、展示 | `podman compose up --build -d`，三個服務一次啟動 |
 
 兩種模式下前端都以相對路徑 `/api` 呼叫後端，程式碼不需修改。
@@ -185,7 +185,7 @@ Access Token 過期 → 後端回 401 TOKEN_EXPIRED
 
 | Profile | 用途 | Swagger |
 |---|---|---|
-| `local` | 本機以 IDE 或 `mvn` 執行 | 開啟 |
+| `local` | 本機以 IDE 或 Maven Wrapper 執行 | 開啟 |
 | `dev` | 開發環境（Compose 完整模式預設） | 開啟 |
 | `sit` | 系統整合測試環境 | 開啟 |
 | `prod` | 正式環境 | 關閉 |
@@ -224,7 +224,7 @@ users 1 ──── N articles N ──── M tags
 - Email、標籤名稱不分大小寫且不可重複；使用者軟刪除後，其 Email 可重新使用
 - 刪除文章時自動刪除其標籤關聯；使用者採軟刪除，文章的作者關聯不受影響
 
-完整資料表定義與 migration 規劃詳見 [backend/README.md](backend/README.md#資料庫設計)。
+資料表結構以 `backend/src/main/resources/db/migration` 中的 SQL 為準；共通規則與 migration 規劃詳見 [backend/README.md](backend/README.md#資料庫設計)。
 
 ## 前端架構
 
@@ -234,7 +234,7 @@ Vue 3 + TypeScript + Vite，搭配 Element Plus，採用先依技術分層、層
 - **API 型別自動產生**：由後端 OpenAPI 產生型別，只依賴 HTTP 介面，不依賴後端的程式命名
 - **新增 / 編輯文章以 Dialog 呈現**，列表狀態同步至網址
 
-目錄結構、路由、頁面設計、API 串接、測試策略詳見 [frontend/README.md](frontend/README.md)。
+目錄結構、路由、共用機制、API 串接、測試策略詳見 [frontend/README.md](frontend/README.md)。
 
 ## 本地執行方式
 
@@ -317,7 +317,7 @@ npm run dev
 - **多人同時操作同一篇文章**：只用版本號時，編輯與刪除同時發生可能出現死結。改為編輯與刪除前先鎖定文章，依序執行；版本號則處理開啟編輯畫面一段時間後才儲存的衝突，提示使用者載入最新內容，或返回複製目前的輸入。
 - **自動換發 Token 的同步問題**：多個請求、多個分頁同時過期時，容易重複換發，或被誤判為 Token 外洩而登出。前端讓同時過期的請求共用一次換發，後端允許舊的 Refresh Token 在 10 秒內再次使用，前端的逾時與重試也配合此時間。
 - **日期篩選的時差**：資料庫以 UTC 儲存，使用者選的是當地日期，直接比對會差到一天。API 同時接收日期與時區，由後端換算為 UTC 範圍後查詢，並涵蓋日光節約時間。
-- **Spring Boot 4 的改版**：自動設定拆分為多個模組，許多 3.x 的寫法不能直接使用，例如只加入 `flyway-core` 時不會執行 migration。逐一確認新的 starter 與套件路徑，整理於 [backend/README.md](backend/README.md#spring-boot-4-注意事項)。
+- **Spring Boot 4 的改版**：自動設定拆分為多個模組，許多 3.x 的寫法不能直接使用，例如只加入 `flyway-core` 時不會執行 migration。逐一確認新的 starter 與套件路徑後調整。
 
 ### 額外功能
 
