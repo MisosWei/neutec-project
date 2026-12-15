@@ -8,6 +8,20 @@ Blog Admin System 的前端應用，提供登入與文章管理介面。
 
 ---
 
+## 本機快速啟動
+
+需要 Node.js 26，並先啟動後端（`http://localhost:8081`，見 [backend/README.md](../backend/README.md#本機快速啟動)）：
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+開啟 http://localhost:9080，`/api` 的請求會轉發至後端。測試帳號見[根目錄 README](../README.md#快速開始)。
+
+---
+
 ## 技術選型
 
 | 項目 | 技術 | 版本 |
@@ -37,65 +51,21 @@ Blog Admin System 的前端應用，提供登入與文章管理介面。
 
 ```
 frontend/
-├── env/                          各環境的環境變數（Vite envDir）
-│   ├── .env                      所有環境共用
-│   ├── .env.dev-local
-│   ├── .env.dev
-│   ├── .env.sit
-│   └── .env.prod
+├── env/              各環境的環境變數（Vite envDir）
+├── nginx/            nginx 設定樣板
 ├── src/
-│   ├── api/
-│   │   ├── schema.d.ts           由後端 OpenAPI 自動產生的型別（不可手動修改）
-│   │   └── types/                對應自動產生型別的別名（唯一引用 schema.d.ts 的地方）
-│   ├── assets/styles/            theme.css（Element Plus 主題變數與品牌色）、main.css（全域樣式）
-│   ├── components/
-│   │   ├── common/               SideMenu.vue（側邊選單）、ListPagination.vue（分頁列）
-│   │   └── article/              ArticleFormDialog.vue（新增 / 編輯）、
-│   │                             ArticleSearchForm.vue（篩選條件）、ArticleViewDialog.vue（檢視）、ArticleStatusTag.vue、TagInput.vue
-│   ├── composables/              可重用邏輯：use-paged-list.ts（分頁列表的共用機制）、use-article-list.ts（文章列表）、
-│   │                             use-smooth-loading.ts（避免 loading 閃爍）
-│   ├── consts/                   常數，如 localStorage 的 key、路由路徑、側邊選單、每頁筆數、Element Plus 的顯示文字
-│   ├── enums/                    列舉，如 ErrorCode（錯誤代碼）、RouteName（路由名稱）、ArticleStatus 與其中文名稱、UserRole（使用者角色）
-│   ├── router/
-│   │   ├── static-routes.ts      路由定義
-│   │   ├── main-routes.ts        建立 router、路由守衛，以及登入狀態改變時的導頁
-│   │   └── route-meta.d.ts       路由 meta 的型別
-│   ├── services/
-│   │   ├── http/
-│   │   │   ├── http-service.ts   建立 Axios 實例
-│   │   │   ├── api-error.ts      API 錯誤
-│   │   │   ├── axios-config.d.ts 請求設定的自訂欄位
-│   │   │   ├── loading-adapter.ts  呼叫 API 期間顯示全域 loading
-│   │   │   └── interceptors/     request-auth-interceptor.ts、token-refresh-interceptor.ts、
-│   │   │                         response-error-interceptor.ts
-│   │   ├── auth-service.ts
-│   │   ├── article-service.ts
-│   │   ├── menu-service.ts       取得選單（目前定義於前端）
-│   │   └── tag-service.ts
-│   ├── stores/                   auth.ts（Token 與登入使用者）、menu.ts（選單）、loading.ts（全域 loading）
-│   ├── utils/                    logger.ts、datetime.ts、form-field.ts、http-header.ts、route-query.ts、safe-redirect.ts
-│   ├── views/
-│   │   ├── AdminLayout.vue       登入後的版面（頁首、側邊選單），作為父路由元件
-│   │   ├── auth/                 LoginView.vue
-│   │   ├── article/              ArticleListView.vue
-│   │   └── error/                NotFoundView.vue
-│   ├── App.vue
-│   ├── main.ts                   進入點：建立 App、註冊 Pinia / Router
-│   └── env.d.ts                  環境變數型別宣告
-├── tests/                        測試，目錄結構對應 src/
-├── index.html
-├── vite.config.ts
-├── tsconfig.json                 TypeScript 專案參照（app / node / vitest）
-├── tsconfig.app.json             src/ 的設定
-├── tsconfig.node.json            vite.config.ts 等 Node 端設定
-├── tsconfig.vitest.json          tests/ 的設定
-├── .prettierrc.json
-├── .prettierignore
-├── eslint.config.mjs
-├── nginx/
-│   └── default.conf.template     nginx 設定樣板，所有環境共用
-├── .dockerignore
-└── Dockerfile
+│   ├── api/          由後端 OpenAPI 產生的型別，以及對應的別名
+│   ├── assets/       全域樣式與主題變數
+│   ├── components/   元件，依功能分資料夾；common/ 為共用元件
+│   ├── composables/  可重用的邏輯
+│   ├── consts/       常數
+│   ├── enums/        列舉
+│   ├── router/       路由定義與路由守衛
+│   ├── services/     呼叫 API 的函式；http/ 為 Axios 實例、攔截器與錯誤處理
+│   ├── stores/       Pinia store
+│   ├── utils/        工具函式
+│   └── views/        頁面，依功能分資料夾
+└── tests/            測試，目錄結構對應 src/
 ```
 
 ---
@@ -128,72 +98,26 @@ frontend/
 
 ## 路由
 
-| 路徑 | 頁面 | 需要登入 | 載入方式 |
-|---|---|---|---|
-| `/` | 首頁，導向選單的第一個頁面 | 是 | — |
-| `/login` | 登入 | 否 | 立即載入 |
-| `/articles` | 文章列表（新增、編輯以 Dialog 開啟） | 是 | 延遲載入 |
-| `/:pathMatch(.*)*` | 找不到頁面 | — | 延遲載入 |
-
-- 登入後的頁面以 `AdminLayout` 作為父路由，`meta.requiresAuth: true` 設定在**父路由**上，子路由自動繼承：之後新增的頁面即使忘了標註，也預設需要登入（安全預設）
-- **路由守衛**（`main-routes.ts`）
-  - 以 `to.matched.some(r => r.meta.requiresAuth)` 判斷（涵蓋父路由繼承），未登入導向登入頁，並以 `redirect` 參數記住原本要前往的頁面，登入後直接帶回
-  - 已登入者進入 `/login` 時導向首頁
+- **需要登入的頁面都放在同一個父路由下**：`meta.requiresAuth` 設定在父路由，子路由自動繼承，之後新增的頁面即使忘了標註，也預設需要登入
+- **路由守衛**（`router/main-routes.ts`）
+  - 未登入時導向登入頁，並以 `redirect` 參數記住原本要前往的頁面，登入後帶回；`redirect` 只接受站內路徑
+  - 已登入者進入登入頁時導向首頁
   - 進入需登入的頁面前先取得選單，每位使用者只取得一次；**首頁依選單導向第一個頁面**，不寫死特定頁面
-  - **Token 是否過期只由後端判斷**：前端不以使用者的電腦時間檢查，避免時間不準造成誤判；API 回傳 `TOKEN_EXPIRED` 時才換發，無法換發時導向登入頁
-- **登入狀態改變時的導頁**（`followSession`）：登出或登入失效時前往登入頁，並記住原本的頁面；其他分頁登入時離開登入頁
+  - **Token 是否過期只由後端判斷**，前端不以使用者的電腦時間檢查
+- **登入狀態改變時的導頁**：登出或登入失效時前往登入頁，其他分頁登入時離開登入頁
+- 頁面元件以 `() => import()` 延遲載入；登入頁與登入後的版面立即載入
+- 換頁時顯示全域 loading
 
 ### 選單
 
-- 選單由 `services/menu-service.ts` 的 `getMenus()` 提供，目前回傳 `consts/menu.ts` 的內容；後端提供選單 API 後，只需修改此函式
-- 圖示以名稱表示（如 `document`），由 `SideMenu.vue` 對應至實際的圖示
-
-### 延遲載入策略
-
-依實際效益決定，而非每個頁面都延遲載入：
-
-| 對象 | 方式 | 理由 |
-|---|---|---|
-| 登入頁、AdminLayout | 立即載入 | 使用者第一眼就會看到，延遲載入反而多一次下載 |
-| 文章列表頁、404 頁 | 延遲載入（`() => import()`） | 登入後或少數情況才需要 |
-| 文章表單 Dialog | 延遲載入（`defineAsyncComponent`） | 按下按鈕才需要，表單驗證套件一併延後載入 |
-| Element Plus | 依需求自動載入（`unplugin-vue-components` + `ElementPlusResolver`） | 套件才是主要體積來源，效果最大 |
-
-> 目前規模下延遲載入的效益有限，但這是功能變多時的標準做法，且成本幾乎為零。
+- 選單由 `services/menu-service.ts` 的 `getMenus()` 提供，目前回傳前端定義的內容；後端提供選單 API 後，只需修改此函式
+- 圖示以名稱表示（如 `document`），由側邊選單元件對應至實際的圖示
 
 ---
 
-## 頁面設計
+## 共用機制
 
-### 登入頁
-
-- Email 格式與必填驗證、密碼必填驗證；Email 自動去除頭尾空白：離開欄位時驗證，欄位有錯誤後改為輸入當下驗證
-- 送出時按鈕顯示 loading，避免重複送出
-- 登入失敗時於表單上方顯示「帳號或密碼錯誤」，直到下次送出
-- 登入後回到原本要前往的頁面；`redirect` 參數只接受站內路徑，避免被用來導向外部網站
-
-### 登入後的版面
-
-- 上方為頁首（系統名稱、使用者名稱、登出），左側為側邊選單，選單內容見上方「選單」
-- 手機寬度時側邊選單收合，由頁首的按鈕開啟
-- 登出時呼叫 API 使伺服器端的登入失效；API 失敗時仍清除瀏覽器的登入狀態並回到登入頁
-
-### 文章列表頁
-
-- 顯示標題、作者、建立時間、發佈狀態
-- 編輯、刪除按鈕**只在目前登入者為作者本人或 `ADMIN` 時顯示**（後端仍會再次檢查權限）
-- 點選標題開啟檢視視窗；標題以主色顯示，滑鼠移過時加上底線
-- 每頁筆數可選 10、20、50，預設 10；變更後從第一頁開始
-- 篩選條件、頁碼與每頁筆數**同步至網址**（如 `/articles?keyword=vue&page=2&size=20`，預設值省略），重新整理或返回上一頁時狀態不會消失
-- 刪除前顯示確認對話框
-- 可依標題、狀態、建立日期篩選；按 Enter 或搜尋按鈕才執行，並從第一頁開始，「清除」會移除所有條件
-- 建立日期只傳年月日，並附上瀏覽器的時區，由後端換算時差
-- 檢視視窗可閱讀所有文章的內容
-- 查詢中顯示 loading；查詢失敗顯示「文章載入失敗」，沒有資料顯示「找不到符合的文章」
-- 只採用最後一次查詢的結果，避免較慢的舊查詢覆蓋新結果
-- 目前頁碼沒有資料時（如刪除該頁最後一篇），自動前往最後一頁
-
-### 分頁列表的共用機制
+### 分頁列表
 
 新的查詢頁面只需提供路由名稱、篩選條件的解析與查詢函式，即具備與文章列表相同的行為（網址同步、換頁、調整筆數、只採用最後一次查詢、超出範圍時前往最後一頁）：
 
@@ -214,23 +138,22 @@ const list = usePagedList<UserFilters, UserItem>({
 - 不需顯示的請求加上 `skipLoading: true`，如輸入標籤時的建議查詢
 - 送出按鈕於送出當下立即顯示 loading，避免重複送出
 
-### 新增 / 編輯文章 Dialog
+### 表單
 
-- 新增與編輯共用 `ArticleFormDialog`，以 `articleId` 是否為 `null` 區分
-- 欄位與驗證規則依 [API.md — 欄位驗證規則](../API.md#欄位驗證規則)：標題、內容、標籤（自由輸入，並提示既有標籤）、發佈狀態（草稿 / 已發佈）
-- **編輯時重新查詢文章**：列表不含內容與 `version`，開啟 Dialog 時呼叫 `GET /articles/{id}` 取得完整資料後帶入表單，查詢期間顯示 loading
-- 送出時一併帶上 `version`；收到 409 時提示「文章已被其他人修改」，讓使用者選擇載入最新內容，或返回複製目前輸入的內容
-- 標籤輸入：按 Enter 加入輸入的文字，或以方向鍵、滑鼠選擇建議；不會自動選取第一個建議，避免加入錯誤的標籤
-- 輸入的標籤與既有標籤只有大小寫不同時，於加入當下換成既有標籤的寫法
-- 後端回傳的欄位錯誤顯示於對應欄位
-- 表單有修改時，關閉 Dialog 前詢問「確定放棄修改嗎？」
-- 編輯時於表單最下方顯示作者與建立時間（唯讀）
-- 標題與內容顯示目前字數；超過上限時顯示錯誤，不截斷輸入，避免貼上長文時內容遺失
-- 儲存成功後關閉 Dialog 並顯示成功提示；新增後回到沒有篩選的第一頁，編輯後留在目前頁面
+- 以 VeeValidate + yup 定義驗證規則，規則寫在使用該表單的元件中，須與 [API.md — 欄位驗證規則](../API.md#欄位驗證規則) 一致
+- 離開欄位時驗證；欄位有錯誤後，改為輸入當下即重新驗證（`utils/form-field.ts`）
+- 後端回傳的欄位錯誤（`VALIDATION_FAILED` 的 `errors`）顯示於對應欄位
+- 輸入有字數上限時顯示目前字數；超過上限時顯示錯誤，不截斷輸入，避免貼上長文時內容遺失
+- 表單有修改時，關閉前詢問是否放棄修改
+
+### 權限顯示
+
+- 依登入者的角色與資料的擁有者，隱藏沒有權限的操作按鈕；後端仍會再次檢查權限
 
 ### 時間顯示
 
 - API 回傳 UTC 時間（ISO-8601），一律以 dayjs 轉為使用者當地時間顯示
+- 依日期篩選時只傳年月日，並附上瀏覽器的時區，由後端換算時差
 
 ---
 
@@ -349,44 +272,6 @@ npm run gen:api
 
 - 使用 `@vitest/coverage-v8` 產生覆蓋率報表
 - **不設定門檻**：畫面元件難以達到高覆蓋率，以報表作為參考
-
----
-
-## 容器
-
-**多階段建置**：
-
-| 階段 | 映像檔 | 內容 |
-|---|---|---|
-| 建置 | `node:26-alpine` | 先複製 `package.json`、`package-lock.json` 執行 `npm ci`，再複製原始碼執行 `npm run build:${BUILD_MODE}` |
-| 執行 | `nginxinc/nginx-unprivileged:stable-alpine` | 只放打包後的 `dist/` 與 nginx 樣板，以一般使用者執行並監聽 8080 |
-
-- `BUILD_MODE` 由 Compose 傳入，值與根目錄 `.env` 的 `APP_ENV` 相同（`dev` / `sit` / `prod`），對應 `env/.env.[mode]`
-- 先安裝套件再複製原始碼：只修改原始碼時，安裝套件的映像檔層可直接使用快取
-- 映像檔只指定主版本（或 nginx 的 `stable` 通道），自動取得安全性修補
-- `.dockerignore` 排除 `node_modules`、`dist`、`coverage` 等
-
-nginx 負責：
-
-- 提供 SPA 靜態檔：找不到的路徑回傳 `index.html`，交由前端路由處理
-- 將 `/api/` 轉發至 backend
-- **快取**：`assets/` 下的檔案名稱含 hash，設定長期快取（`immutable`）；`index.html` 設定 `no-cache`，部署新版本後立即生效
-- 啟用 gzip 壓縮
-- **CSP（Content-Security-Policy）**：只允許載入與連線至本站資源，降低 XSS 竊取 Token 的風險；`style-src-attr` 允許行內樣式，供 Element Plus 計算元件尺寸與位置使用
-
-### nginx 設定樣板
-
-各環境的 nginx 設定只有「後端位址」可能不同，因此使用 nginx 映像檔內建的**樣板機制**，只維護一份設定：
-
-- 樣板 `nginx/default.conf.template` 複製至映像檔的 `/etc/nginx/templates/`
-- 容器啟動時自動以環境變數代入樣板，產生實際的設定檔
-  ```nginx
-  location /api/ {
-      proxy_pass ${BACKEND_URL};
-  }
-  ```
-- `BACKEND_URL` 由 Compose（或其他部署環境）設定，Compose 中為 `http://backend:8080`
-- **同一個映像檔可部署到不同環境**，後端位址改變時不需重新建置
 
 ---
 
