@@ -20,6 +20,15 @@ springdoc:
   swagger-ui:
     enabled: true
 
+logging:
+  level:
+    # Spring Security 處理每個請求的過程
+    org.springframework.security: DEBUG
+    # Hibernate 執行的 SQL
+    org.hibernate.SQL: DEBUG
+    # SQL 的參數值
+    org.hibernate.orm.jdbc.bind: TRACE
+
 app:
   jwt:
     # 本機專用預設金鑰（至少 32 bytes），可用 JWT_SECRET 覆寫
